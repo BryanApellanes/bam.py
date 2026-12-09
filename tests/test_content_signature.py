@@ -267,6 +267,26 @@ class ContentSignatureVectors(unittest.TestCase):
         self.assertLess(elapsed, 0.25, "read in %.1f ms" % (elapsed * 1000))
         self.assertIsNotNone(read_certificate(certificate(name_oid=b"\x2a" + b"\x81" * 31 + b"\x01")), "a 32-byte arc still reads")
 
+    def test_a_hostile_signature_line_is_refused_quickly_and_a_long_one_unread(self):
+        content = b"a post\n"
+        just_under = content + b"bam-signature:" + b"A" * (349526 - 2) + b"B"
+        started = time.perf_counter()
+        result = verify_inline(just_under, StandInRules())
+        elapsed = time.perf_counter() - started
+        self.assertEqual(result.refusal, Refusal.MALFORMED_ENVELOPE)
+        self.assertLess(elapsed, 0.25, "read in %.1f ms" % (elapsed * 1000))
+        too_long = content + b"bam-signature:" + b"A" * 349527
+        self.assertEqual(read_inline(too_long).kind, "TooLarge")
+        self.assertEqual(verify_inline(too_long, StandInRules()).refusal, Refusal.ENVELOPE_TOO_LARGE)
+        for line, kind in ((b"QUJD", "Signed"), (b"QUI", "Signed"), (b"QUJ", "Malformed"), (b"QUI=", "Malformed"), (b"QU+D", "Malformed"), (b"Q", "Malformed"),
+                           ("QUJ\u00e9".encode("utf-8"), "Malformed")):
+            self.assertEqual(read_inline(b"x\nbam-signature:" + line).kind, kind, line)
+
+    def test_the_public_readers_refuse_what_isnt_bytes(self):
+        for reader in (read_certificate, decode_chain_ref, decode_envelope, decode_payload, read_inline):
+            with self.assertRaises(TypeError, msg=reader.__name__):
+                reader("not bytes")
+
 
 if __name__ == "__main__":
     unittest.main()

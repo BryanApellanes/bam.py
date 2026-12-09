@@ -7,6 +7,7 @@ the caller's rules for step 4.
 Every part of an envelope comes from anyone, so nothing here reads ASN.1 recursively: certificates are read element
 by element, a fixed number of levels deep, and every length is checked against what holds it.
 """
+import base64
 import calendar
 import hashlib
 import re
@@ -59,6 +60,9 @@ _HALF_ORDER = _ORDER >> 1
 _ECDSA_WITH_SHA256 = bytes.fromhex("300a06082a8648ce3d040302")
 # The named-curve P-256 SubjectPublicKeyInfo up to its 65-byte uncompressed point: the one form a key may take.
 _SPKI_PREFIX = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
+_BASE64URL = re.compile(rb"[A-Za-z0-9_-]+")
+# The longest base64url an envelope at MAXIMUM_ENVELOPE_BYTES takes; a longer signature line is refused unread.
+_MAXIMUM_INLINE_CHARACTERS = -(-MAXIMUM_ENVELOPE_BYTES * 4 // 3)
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _DIGITS = re.compile(r"[0-9]+")
 
@@ -283,7 +287,11 @@ def is_media_type(value: str) -> bool:
 
 
 def read_inline(text: bytes) -> InlineRead:
-    """Splits a text that may end with an inline signature line."""
+    """Splits a text that may end with an inline signature line.
+
+    ``kind`` is ``None`` (no signature line; ``content`` is the whole text), ``Malformed`` (the line isn't strict
+    base64url), ``TooLarge`` (longer than any envelope's base64url, refused unread) or ``Signed``.
+    """
     if not isinstance(text, (bytes, bytearray)):
         raise TypeError("A text is its bytes.")
     text = bytes(text)
@@ -296,9 +304,9 @@ def read_inline(text: bytes) -> InlineRead:
     while end > start + len(_PREFIX) and text[end - 1] in (0x20, 0x09, 0x0D):
         end -= 1
     encoded = text[start + len(_PREFIX):end]
-    if any(byte >= 0x80 for byte in encoded):
-        return InlineRead("Malformed", content, b"")
-    envelope = _strict_base64url(encoded.decode("ascii"))
+    if len(encoded) > _MAXIMUM_INLINE_CHARACTERS:
+        return InlineRead("TooLarge", content, b"")
+    envelope = _strict_base64url(encoded)
     return InlineRead("Malformed", content, b"") if envelope is None else InlineRead("Signed", content, envelope)
 
 
@@ -326,7 +334,7 @@ def read_certificate(part: bytes) -> Optional[Certificate]:
     as DER.
     """
     if not isinstance(part, (bytes, bytearray)):
-        return None
+        raise TypeError("A certificate is bytes.")
     part = bytes(part)
     try:
         outer = _element(part, 0, len(part))
@@ -348,6 +356,9 @@ def read_certificate(part: bytes) -> Optional[Certificate]:
 
 def decode_chain_ref(value: bytes) -> Optional[ChainRef]:
     """Reads a chainRef extension's value, or returns None when it isn't strict DER of one."""
+    if not isinstance(value, (bytes, bytearray)):
+        raise TypeError("A chainRef value is bytes.")
+    value = bytes(value)
     try:
         outer = _element(value, 0, len(value))
         if outer.tag != 0x30 or outer.end != len(value):
@@ -453,6 +464,8 @@ def verify_inline(text: bytes, rules: CertificateRules) -> Optional[ContentSigna
         return None
     if read.kind == "Malformed":
         return ContentSignatureResult(Refusal.MALFORMED_ENVELOPE, "The signature line is not strict base64url.")
+    if read.kind == "TooLarge":
+        return ContentSignatureResult(Refusal.ENVELOPE_TOO_LARGE, "The signature line is longer than any envelope's base64url.")
     return verify_content(read.content, read.envelope, rules)
 
 
@@ -703,25 +716,13 @@ def _process_key(spki: bytes) -> Optional[ec.EllipticCurvePublicKey]:
         return None
 
 
-def _strict_base64url(text: str) -> Optional[bytes]:
-    if not text or len(text) % 4 == 1:
+def _strict_base64url(text: bytes) -> Optional[bytes]:
+    """Strict base64url, at C speed: the alphabet only, no padding, a length that isn't 1 mod 4, and the one encoding
+    of its bytes (the final character's unused bits zero), which the re-encode compare checks."""
+    if not text or len(text) % 4 == 1 or not _BASE64URL.fullmatch(text):
         return None
-    bits = 0
-    count = 0
-    out = bytearray()
-    for c in text:
-        index = _BASE64URL_ALPHABET.find(c)
-        if index < 0:
-            return None
-        bits = ((bits << 6) | index) & 0xFFFF
-        count += 6
-        if count >= 8:
-            count -= 8
-            out.append((bits >> count) & 0xFF)
-    # The final character's unused bits must be zero, so the text is the one encoding of its bytes.
-    if bits & ((1 << count) - 1):
-        return None
-    return bytes(out)
+    decoded = base64.urlsafe_b64decode(text + b"=" * (-len(text) % 4))
+    return decoded if base64.urlsafe_b64encode(decoded).rstrip(b"=") == text else None
 
 
 def _decimal(text: str) -> Optional[int]:
