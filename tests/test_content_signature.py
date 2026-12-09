@@ -282,6 +282,20 @@ class ContentSignatureVectors(unittest.TestCase):
                            ("QUJ\u00e9".encode("utf-8"), "Malformed")):
             self.assertEqual(read_inline(b"x\nbam-signature:" + line).kind, kind, line)
 
+    def test_trailing_whitespace_is_trimmed_quickly_and_strictness_comes_before_the_cap(self):
+        started = time.perf_counter()
+        result = verify_inline(b"post\nbam-signature:A" + b"\r" * 10_000_000, StandInRules())
+        elapsed = time.perf_counter() - started
+        self.assertEqual(result.refusal, Refusal.MALFORMED_ENVELOPE)
+        self.assertLess(elapsed, 0.25, "read in %.1f ms" % (elapsed * 1000))
+        over = 349_529
+        for name, line, refusal in (
+                ("an over-cap line of !", b"!" * over, Refusal.MALFORMED_ENVELOPE),
+                ("an over-cap alphabet line of length 1 mod 4", b"A" * (over - over % 4 + 1), Refusal.MALFORMED_ENVELOPE),
+                ("an over-cap line ending in QUJ", b"A" * (over - over % 4) + b"QUJ", Refusal.MALFORMED_ENVELOPE),
+                ("an over-cap clean line", b"A" * (over - over % 4), Refusal.ENVELOPE_TOO_LARGE)):
+            self.assertEqual(verify_inline(b"x\nbam-signature:" + line, StandInRules()).refusal, refusal, name)
+
     def test_the_public_readers_refuse_what_isnt_bytes(self):
         for reader in (read_certificate, decode_chain_ref, decode_envelope, decode_payload, read_inline):
             with self.assertRaises(TypeError, msg=reader.__name__):

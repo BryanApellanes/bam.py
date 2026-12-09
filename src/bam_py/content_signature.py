@@ -53,7 +53,6 @@ _PREFIX = INLINE_PREFIX.encode("ascii")
 # An OID arc longer than this many base-128 bytes (224 bits) is refused, so reading stays linear in the certificate's
 # size (bam.js#34 review). The longest arcs in use, 2.25.<uuid>, take 19.
 _MAXIMUM_ARC_BYTES = 32
-_BASE64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 _ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 _HALF_ORDER = _ORDER >> 1
 # ecdsa-with-SHA256 with its parameters absent: the only signature algorithm a certificate here may declare.
@@ -300,10 +299,15 @@ def read_inline(text: bytes) -> InlineRead:
     if last_line_feed < 0 or not text.startswith(_PREFIX, start):
         return InlineRead("None", text, b"")
     content = text[:last_line_feed]
-    end = len(text)
-    while end > start + len(_PREFIX) and text[end - 1] in (0x20, 0x09, 0x0D):
-        end -= 1
-    encoded = text[start + len(_PREFIX):end]
+    # bytes.rstrip runs at C speed; the prefix has no whitespace, so it can't eat into it.
+    encoded = text[start + len(_PREFIX):].rstrip(b" \t\r")
+    # Strictness first, so a line that isn't strict base64url is Malformed however long it is (spec "Carrying it",
+    # C# and bam.js); only a strict line past the cap is TooLarge. A group's unused bits depend only on that group,
+    # so checking the final partial group alone is exact.
+    tail = len(encoded) % 4
+    if (not encoded or tail == 1 or not _BASE64URL.fullmatch(encoded)
+            or (tail and _strict_base64url(encoded[-tail:]) is None)):
+        return InlineRead("Malformed", content, b"")
     if len(encoded) > _MAXIMUM_INLINE_CHARACTERS:
         return InlineRead("TooLarge", content, b"")
     envelope = _strict_base64url(encoded)
@@ -719,6 +723,7 @@ def _process_key(spki: bytes) -> Optional[ec.EllipticCurvePublicKey]:
 def _strict_base64url(text: bytes) -> Optional[bytes]:
     """Strict base64url, at C speed: the alphabet only, no padding, a length that isn't 1 mod 4, and the one encoding
     of its bytes (the final character's unused bits zero), which the re-encode compare checks."""
+    # fullmatch must run before urlsafe_b64decode, which discards characters outside the alphabet instead of refusing.
     if not text or len(text) % 4 == 1 or not _BASE64URL.fullmatch(text):
         return None
     decoded = base64.urlsafe_b64decode(text + b"=" * (-len(text) % 4))
