@@ -87,6 +87,60 @@ print(response.status, response.body)
 Tokens here say `ES256` in their header but carry DER signatures, so a JWT library cannot make or
 check them. Use the functions above.
 
+## Checking a content signature
+
+A SKIP content signature says which account signed a post, a photo or a video, and when
+(bam.protocol's `spec/content-signature.md`). `verify_content(content, envelope, rules)` checks a file
+against its `.bamsig`, and `verify_inline(text, rules)` checks a post whose last line is
+`bam-signature:` plus base64url. Both take the exact bytes and mirror bam.protocol's C#
+`ContentSignatureVerifier`:
+
+1. the envelope and payload decode (`MalformedEnvelope`, `EnvelopeTooLarge`, `MalformedPayload`);
+2. the content's length and SHA-256 match (`ContentMismatch`);
+3. the signature is strict DER with a low S and verifies under the process certificate's P-256 key
+   (`NonCanonicalSignature`, `BadSignature`), and that certificate's critical `chainRef` names the
+   payload's account (`AccountMismatch`);
+4. your `rules.check(check)` decides the certificates and the chain, and the reference time
+   (`CertificateRefused` with its code).
+
+```python
+from bam_py import RULES_NOT_PORTED, verify_inline
+
+result = verify_inline(post_text.encode("utf-8"), rules)  # rules: the SKIP rules, or RULES_NOT_PORTED
+if result is None:
+    print("no signature line")
+elif result.verified:
+    print(result.account_id, result.type, result.reference_time, result.time_from_receipt)
+else:
+    print(result.refusal, result.certificate_code, result.message)
+```
+
+`rules.check` gets a `CertificateCheck` (`envelope`, `payload`, `process_certificate`,
+`device_certificate` as DER bytes, `process_chain_ref`). It returns
+`CertificateVerdict.accept(reference_time, time_from_receipt)` or
+`CertificateVerdict.refuse(code, message)`. Anything else is a refusal, and so is an accept without a
+whole-number reference time.
+
+**Steps 1 to 3 don't establish the account.** Whoever makes a process certificate writes its `chainRef`,
+so steps 1 to 3 prove only that some key signed the payload and that a certificate *claims* the
+account. `verified` and `account_id` mean the account signed only when your `rules.check` proves the
+process certificate chains, through the device certificate, to that account's key chain. Rules that
+accept without that check make every forged post verify, so never accept by default. The SKIP rules
+(socialkeyinfrastructure.io's `SkipContentCertificateRules`) aren't ported yet. Until they are, pass
+`RULES_NOT_PORTED`: it refuses everything with the code `RulesNotPorted`, so nothing reads as verified.
+
+**A known divergence from C#** (bam.protocol#202). This verifier reads tbsCertificate strictly as DER:
+- minimal lengths;
+- no explicit v1 version;
+- RFC 5280 times;
+- the SubjectPublicKeyInfo shape;
+- OID arcs of at most 32 bytes.
+
+It refuses what fails at step 3 (`BadSignature`), or for the device certificate with
+`MalformedCertificate`. The C# verifier leaves DER inside tbsCertificate to its platform's X.509 loader
+and the certificate rules, so for those certificates it can give a different refusal code. No valid
+vector is affected.
+
 ## Tests
 
     pip install -e .
@@ -107,3 +161,5 @@ check them. Use the functions above.
   specification first.
 - Key rotation, and the RSA possession check.
 - A test against a real C# host.
+- The SKIP certificate and chain rules for content signatures (step 4). Until they are ported, pass
+  `RULES_NOT_PORTED`.

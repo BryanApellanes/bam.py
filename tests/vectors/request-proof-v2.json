@@ -1,0 +1,284 @@
+{
+  "description": "Version 2 request proofs (bam.protocol#112), which sign the receiving host's canonical origin on the line after the version line. Each case is judged by a host in the middle of the rollover: it accepts versions 1 and 2, its audience is hostAudience, the caller is the actor key, the clock reads nowUnixSeconds, and it has seen no nonce before. X-Bam-Proof-Version absent means 1.",
+  "nowUnixSeconds": 1790000000,
+  "maxAgeSeconds": 300,
+  "signingKey": "actor",
+  "hostAudience": "https://www.bamapps.net",
+  "acceptedVersions": [
+    1,
+    2
+  ],
+  "audiences": [
+    {
+      "name": "already canonical",
+      "input": "https://www.bamapps.net",
+      "canonical": "https://www.bamapps.net"
+    },
+    {
+      "name": "upper-case scheme and host",
+      "input": "HTTPS://WWW.BamApps.NET",
+      "canonical": "https://www.bamapps.net"
+    },
+    {
+      "name": "a trailing slash",
+      "input": "https://www.bamapps.net/",
+      "canonical": "https://www.bamapps.net"
+    },
+    {
+      "name": "the default https port",
+      "input": "https://www.bamapps.net:443",
+      "canonical": "https://www.bamapps.net"
+    },
+    {
+      "name": "the default http port",
+      "input": "http://localhost:80/",
+      "canonical": "http://localhost"
+    },
+    {
+      "name": "a port that is not the default",
+      "input": "https://localhost:8443",
+      "canonical": "https://localhost:8443"
+    },
+    {
+      "name": "http on the https port keeps it",
+      "input": "http://localhost:443",
+      "canonical": "http://localhost:443"
+    },
+    {
+      "name": "an internationalised host, written in its xn-- form",
+      "input": "https://XN--BCHER-KVA.example",
+      "canonical": "https://xn--bcher-kva.example"
+    },
+    {
+      "name": "an IPv4 address",
+      "input": "http://127.0.0.1:8080",
+      "canonical": "http://127.0.0.1:8080"
+    },
+    {
+      "name": "an IPv6 address, in brackets",
+      "input": "http://[::1]:8080",
+      "canonical": "http://[::1]:8080"
+    },
+    {
+      "name": "an IPv6 address on the default port",
+      "input": "https://[::1]:443/",
+      "canonical": "https://[::1]"
+    }
+  ],
+  "refusedAudiences": [
+    {
+      "name": "empty",
+      "input": ""
+    },
+    {
+      "name": "no scheme",
+      "input": "www.bamapps.net"
+    },
+    {
+      "name": "another scheme",
+      "input": "ftp://www.bamapps.net"
+    },
+    {
+      "name": "a path",
+      "input": "https://www.bamapps.net/app"
+    },
+    {
+      "name": "a double slash",
+      "input": "https://www.bamapps.net//"
+    },
+    {
+      "name": "an empty query",
+      "input": "https://www.bamapps.net/?"
+    },
+    {
+      "name": "a query",
+      "input": "https://www.bamapps.net?x=1"
+    },
+    {
+      "name": "an empty fragment",
+      "input": "https://www.bamapps.net/#"
+    },
+    {
+      "name": "user information",
+      "input": "https://user@www.bamapps.net"
+    },
+    {
+      "name": "leading whitespace",
+      "input": " https://www.bamapps.net"
+    },
+    {
+      "name": "a trailing line feed",
+      "input": "https://www.bamapps.net\n"
+    },
+    {
+      "name": "a trailing dot on the host",
+      "input": "https://www.bamapps.net."
+    },
+    {
+      "name": "an internationalised host in Unicode",
+      "input": "https://b\u00fccher.example"
+    },
+    {
+      "name": "a deviation character, where IDNA 2003 and 2008 differ",
+      "input": "https://stra\u00dfe.example"
+    },
+    {
+      "name": "empty user information",
+      "input": "https://@www.bamapps.net"
+    },
+    {
+      "name": "a port with a leading zero",
+      "input": "https://www.bamapps.net:0443"
+    },
+    {
+      "name": "a colon with no port",
+      "input": "https://www.bamapps.net:"
+    },
+    {
+      "name": "a short IPv4 spelling",
+      "input": "http://127.1"
+    },
+    {
+      "name": "a hexadecimal IPv4 spelling",
+      "input": "http://0x7f.0.0.1"
+    },
+    {
+      "name": "an IPv4 address with leading zeros",
+      "input": "http://127.000.000.001"
+    },
+    {
+      "name": "an uncompressed IPv6 address",
+      "input": "http://[0:0:0:0:0:0:0:1]:8080"
+    },
+    {
+      "name": "an IPv6 zone id",
+      "input": "http://[fe80::1%25eth0]"
+    }
+  ],
+  "cases": [
+    {
+      "name": "a version 2 proof for this host",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEQCIERvYlLCQjjUxPotXVYXl4fJBaV3O4ZdGSViqBDNpQwXAiA2qQw+SYupl68Yn394HeQemZmhRNdGM9oYAr4+nwPSfg==",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002",
+        "X-Bam-Proof-Version": "2"
+      },
+      "signedText": "BAM-REQUEST-PROOF-2\nhttps://www.bamapps.net\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": true
+    },
+    {
+      "name": "a version 1 proof while version 1 is still accepted",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEUCIFpPIQmuGYT1PoDMo1V9Go5jhuxywGxxzS4g8B/i/DSZAiEA+GR7zJ23K/ISc0uAhLNerw6MnACXcl6wJ3aLKhSFQ2s=",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002"
+      },
+      "signedText": "BAM-REQUEST-PROOF-1\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": true
+    },
+    {
+      "name": "a version 2 proof made for another host",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEUCIQCKcIJQckiPjKnbvGf87qCFKkDWg8wpN2RMfWev24mSmwIgRB7r7vaTiZ6DeB6V2RGvmDx8Ak+GsGlg+D0ChZRphS8=",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002",
+        "X-Bam-Proof-Version": "2"
+      },
+      "signedText": "BAM-REQUEST-PROOF-2\nhttps://www.whoiam.is\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": false,
+      "why": "the audience line is signed; a proof for https://www.whoiam.is fails at https://www.bamapps.net"
+    },
+    {
+      "name": "a version 2 proof with its version header removed",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEQCIERvYlLCQjjUxPotXVYXl4fJBaV3O4ZdGSViqBDNpQwXAiA2qQw+SYupl68Yn394HeQemZmhRNdGM9oYAr4+nwPSfg==",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002"
+      },
+      "signedText": "BAM-REQUEST-PROOF-2\nhttps://www.bamapps.net\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": false,
+      "why": "checked as version 1, whose text differs from what was signed"
+    },
+    {
+      "name": "a version 2 proof relabelled as version 1",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEQCIERvYlLCQjjUxPotXVYXl4fJBaV3O4ZdGSViqBDNpQwXAiA2qQw+SYupl68Yn394HeQemZmhRNdGM9oYAr4+nwPSfg==",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002",
+        "X-Bam-Proof-Version": "1"
+      },
+      "signedText": "BAM-REQUEST-PROOF-2\nhttps://www.bamapps.net\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": false,
+      "why": "checked as version 1, whose text differs from what was signed"
+    },
+    {
+      "name": "a version 1 proof relabelled as version 2",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEUCIFpPIQmuGYT1PoDMo1V9Go5jhuxywGxxzS4g8B/i/DSZAiEA+GR7zJ23K/ISc0uAhLNerw6MnACXcl6wJ3aLKhSFQ2s=",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002",
+        "X-Bam-Proof-Version": "2"
+      },
+      "signedText": "BAM-REQUEST-PROOF-1\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": false,
+      "why": "checked as version 2, whose text differs from what was signed"
+    },
+    {
+      "name": "an unknown version",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEQCIERvYlLCQjjUxPotXVYXl4fJBaV3O4ZdGSViqBDNpQwXAiA2qQw+SYupl68Yn394HeQemZmhRNdGM9oYAr4+nwPSfg==",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002",
+        "X-Bam-Proof-Version": "3"
+      },
+      "signedText": "BAM-REQUEST-PROOF-2\nhttps://www.bamapps.net\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": false,
+      "why": "only 1 and 2 exist"
+    },
+    {
+      "name": "a version written with a leading zero",
+      "method": "POST",
+      "target": "/invoke?trace=1",
+      "bodyHex": "7b224f7065726174696f6e4964656e746966696572223a2253616d706c652e477265657465722b47726565742c2053616d706c65222c22417267756d656e7473223a7b226e616d65223a22416461227d7d",
+      "headers": {
+        "X-Bam-Body-Signature": "MEQCIERvYlLCQjjUxPotXVYXl4fJBaV3O4ZdGSViqBDNpQwXAiA2qQw+SYupl68Yn394HeQemZmhRNdGM9oYAr4+nwPSfg==",
+        "X-Bam-Body-Signature-Algorithm": "SHA256WITHECDSA",
+        "X-Bam-Timestamp": "1790000000",
+        "X-Bam-Proof-Nonce": "proof-nonce-0002",
+        "X-Bam-Proof-Version": "02"
+      },
+      "signedText": "BAM-REQUEST-PROOF-2\nhttps://www.bamapps.net\nPOST\n/invoke\n?trace=1\n1790000000\nproof-nonce-0002\n03e2d631d9868fba5f6cbf48bfd5d08e7573de01d4a79cd863cfcabc23de6c3b",
+      "verified": false,
+      "why": "versions are written as one digit"
+    }
+  ]
+}
