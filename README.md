@@ -11,11 +11,24 @@ Bodies are not encrypted by this library. Use HTTPS.
 
 ## Install
 
-Not on PyPI yet. From a checkout:
+    pip install bam.py
 
-    pip install .
+The import name is `bam_py`. It needs Python 3.10 or later and the `cryptography` package. To work on
+it, `pip install -e .` from a checkout.
 
-It needs Python 3.10 or later and the `cryptography` package.
+## What 0.1 doesn't do
+
+- **Encrypted bodies.** Requests and answers travel as plain JSON, so use HTTPS. Sealed frames come in
+  their own release once bam.protocol#116 is settled.
+- **Proof version 2.** Request proofs are version 1 only (bam.py#4).
+- **Recovery passkeys in account key chains.** Entries signed by one, and `reset-devices`, are refused
+  as `NotYetSupported` (bam.protocol#103 part C).
+- **Content signature certificate rules.** Step 4 of checking a content signature isn't ported; pass
+  `RULES_NOT_PORTED` (see below).
+- **Connection reuse.** `HttpTransport` opens a connection per request (bam.py#3).
+
+`HttpTransport` reads at most 16 MiB of an answer unless you pass `maximum_response_bytes`; a bigger
+one raises `ResponseTooLarge`.
 
 ## A complete call
 

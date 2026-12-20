@@ -19,6 +19,17 @@ class Response:
         return self.headers.get(name.lower())
 
 
+DEFAULT_MAXIMUM_RESPONSE_BYTES = 16 * 1024 * 1024
+
+
+class ResponseTooLarge(http.client.HTTPException):
+    """The host's answer was bigger than the transport will read."""
+
+    def __init__(self, limit: int):
+        super().__init__(f"The host's answer is larger than {limit} bytes, the most this transport reads.")
+        self.limit = limit
+
+
 class Transport(Protocol):
     """Sends one request. The target must go on the request line unchanged."""
 
@@ -39,12 +50,18 @@ class HttpTransport:
 
     Plain http is accepted for a loopback address only, unless allow_plain_http is set.
 
+    It reads at most maximum_response_bytes of an answer (16 MiB unless set), so a broken or hostile host can't make
+    it hold an unbounded body in memory; a bigger answer raises ResponseTooLarge.
+
     http.client writes the target on the request line as given. A library that tidies the URL (resolves
     dot segments, re-encodes characters, drops an empty query) would break every request proof.
     """
 
     def __init__(self, origin: str, timeout: float = 30.0, context: ssl.SSLContext | None = None,
-                 allow_plain_http: bool = False):
+                 allow_plain_http: bool = False, maximum_response_bytes: int = DEFAULT_MAXIMUM_RESPONSE_BYTES):
+        if isinstance(maximum_response_bytes, bool) or not isinstance(maximum_response_bytes, int) \
+                or maximum_response_bytes < 1:
+            raise ValueError("maximum_response_bytes is a whole number of bytes, at least 1.")
         parts = urlsplit(origin)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise ValueError("The origin is a URL like https://api.example.com")
@@ -57,6 +74,7 @@ class HttpTransport:
         self._host = parts.hostname
         self._port = parts.port
         self._timeout = timeout
+        self._maximum = maximum_response_bytes
         self._context = (context or ssl.create_default_context()) if self._secure else None
 
     def send(self, method: str, target: str, headers: dict[str, str], body: bytes) -> Response:
@@ -72,7 +90,21 @@ class HttpTransport:
             return Response(
                 status=reply.status,
                 headers={name.lower(): value for name, value in reply.getheaders()},
-                body=reply.read(),
+                body=self._read(reply),
             )
         finally:
             connection.close()
+
+    def _read(self, reply: http.client.HTTPResponse) -> bytes:
+        """The body, refused as soon as it's known to be bigger than the limit: from Content-Length when the host
+        sends one, else once one byte more than the limit has arrived."""
+        declared = reply.getheader("Content-Length")
+        if declared is not None and declared.strip().isdigit() and int(declared) > self._maximum:
+            raise ResponseTooLarge(self._maximum)
+        body = bytearray()
+        while len(body) <= self._maximum:
+            chunk = reply.read(min(65536, self._maximum + 1 - len(body)))
+            if not chunk:
+                return bytes(body)
+            body += chunk
+        raise ResponseTooLarge(self._maximum)
