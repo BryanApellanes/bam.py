@@ -477,7 +477,9 @@ class TheStandardLibraryLayer(unittest.TestCase):
                     peer.recv(4096)
                     peer.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
                     peer.settimeout(1)
-                    seen["eof"] = peer.recv(1) == b""
+                    while peer.recv(4096):  # OpenSSL 3.5 sends an alert record before it closes
+                        pass
+                    seen["eof"] = True
                 except TimeoutError:
                     seen["eof"] = False  # still open a second later: the reader didn't close it
                 except OSError:
