@@ -106,6 +106,8 @@ class HttpTransport:
         while len(body) <= self._maximum:
             chunk = reply.read(min(65536, self._maximum + 1 - len(body)))
             if not chunk:
+                if reply.length:  # the connection closed before the declared Content-Length arrived
+                    raise http.client.IncompleteRead(bytes(body), reply.length)
                 return bytes(body)
             body += chunk
         raise ResponseTooLarge(self._maximum)

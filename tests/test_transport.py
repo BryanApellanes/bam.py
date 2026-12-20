@@ -1,4 +1,5 @@
 """HttpTransport against a loopback server: how much of an answer it reads."""
+import http.client
 import http.server
 import socket
 import threading
@@ -65,6 +66,31 @@ class AnswerSize(unittest.TestCase):
 
     def test_reads_no_more_than_the_content_length_says(self):
         self.assertEqual(len(self.get("/lying/5000").body), 10)
+
+    def raw(self, head, body, maximum=40):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+
+        def serve():
+            peer, _ = listener.accept()
+            with peer:
+                peer.recv(4096)
+                peer.sendall(b"HTTP/1.1 200 OK\r\n" + head + b"Connection: close\r\n\r\n" + body)
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        try:
+            origin = "http://127.0.0.1:%d" % listener.getsockname()[1]
+            return HttpTransport(origin, timeout=5, maximum_response_bytes=maximum).send("GET", "/", {}, b"")
+        finally:
+            thread.join(5)
+            listener.close()
+
+    def test_a_body_that_ends_before_its_content_length_is_incomplete(self):
+        with self.assertRaises(http.client.IncompleteRead):
+            self.raw(b"Content-Length: 30\r\n", b"x" * 5)
+        self.assertEqual(len(self.raw(b"Content-Length: 30\r\n", b"x" * 30).body), 30)
 
     def test_an_unreadable_content_length_is_read_to_the_close_under_the_limit(self):
         def answer(header):
