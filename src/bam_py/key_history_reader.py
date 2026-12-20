@@ -140,13 +140,15 @@ class ChainHttp(Protocol):
 
 
 class _Watchdog:
-    """Ends a fetch at its deadline, whatever it is waiting on: a timer shuts the socket down when the time runs out, so
-    connecting, the TLS handshake, the status line, headers, chunk sizes and the body all stop there, however slowly the
-    repository sends them. After it fires, any failure of the fetch is reported as a timeout."""
+    """The timer that ends a fetch at its deadline once a socket exists: when the time runs out it shuts the attached
+    socket down, so the TLS handshake, the status line, headers, chunk sizes and the body all stop there, however slowly
+    the repository sends them. Connecting is bounded separately (each address gets only the time left). After it fires,
+    any failure of the fetch is reported as a timeout."""
 
-    def __init__(self, connection, timeout: float):
-        self._connection = connection
+    def __init__(self, timeout: float):
         self._lock = threading.Lock()
+        self._sock: Optional[socket.socket] = None
+        self._closed = False
         self.fired = False
         self._timer = threading.Timer(timeout, self._fire)
         self._timer.daemon = True
@@ -154,16 +156,25 @@ class _Watchdog:
 
     def _fire(self) -> None:
         with self._lock:
+            if self._closed:
+                return
             self.fired = True
-            sock = self._connection.sock
-        if sock is not None:
-            try:
-                sock.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
+            if self._sock is not None:
+                try:
+                    self._sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+
+    def attach(self, sock: socket.socket) -> None:
+        """Watches this socket from now on. Raises TimeoutError, after closing it, when the deadline has already passed."""
+        with self._lock:
+            if self.fired:
+                sock.close()
+                raise TimeoutError("The fetch timeout has passed.")
+            self._sock = sock
 
     def check(self) -> None:
-        """Raises TimeoutError once the deadline has passed (for a socket made after the timer fired)."""
+        """Raises TimeoutError once the deadline has passed."""
         with self._lock:
             if self.fired:
                 raise TimeoutError("The fetch timeout has passed.")
@@ -173,32 +184,50 @@ class _Watchdog:
         return TimeoutError("The fetch timeout has passed.") if self.fired else error
 
     def cancel(self) -> None:
+        with self._lock:
+            self._closed = True
         self._timer.cancel()
 
 
-class StdlibChainHttp:
-    """ChainHttp with the standard library. It never follows redirects. One deadline covers the whole fetch: a watchdog
-    shuts the socket down when it passes, so a repository that sends its headers, chunk sizes or body a byte at a time
-    still ends there. Name resolution isn't covered: the operating system's resolver bounds it."""
+def _resolve(host: str, port: int) -> list:
+    """The addresses to try for a host, as socket.getaddrinfo gives them."""
+    return socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM)
 
-    def __init__(self, context: Optional[ssl.SSLContext] = None):
+
+class StdlibChainHttp:
+    """ChainHttp with the standard library. It never follows redirects. One deadline covers the whole fetch:
+    - connecting: each address the host resolves to is tried with only the time left, so a host with several
+      unreachable addresses still gives up at the deadline;
+    - everything after (the TLS handshake, the status line, headers, chunk sizes, the body): a watchdog timer shuts the
+      socket down at the deadline, so a repository that sends a byte at a time still ends there.
+    Name resolution isn't covered: the operating system's resolver bounds it."""
+
+    def __init__(self, context: Optional[ssl.SSLContext] = None, resolve: Callable[[str, int], list] = _resolve):
         self._context = context
+        self._resolve = resolve
 
     def open(self, url: str, headers: dict, timeout: float) -> "_StdlibReply":
         parts = urlsplit(url)
         if parts.scheme == "https":
-            connection = http.client.HTTPSConnection(parts.hostname, parts.port, timeout=timeout,
+            port = parts.port or 443
+            connection = http.client.HTTPSConnection(parts.hostname, port, timeout=timeout,
                                                      context=self._context or ssl.create_default_context())
         elif parts.scheme == "http":
-            connection = http.client.HTTPConnection(parts.hostname, parts.port, timeout=timeout)
+            port = parts.port or 80
+            connection = http.client.HTTPConnection(parts.hostname, port, timeout=timeout)
         else:
             raise ValueError("Only http and https addresses can be fetched.")
         started = time.monotonic()
-        watchdog = _Watchdog(connection, timeout)
+        watchdog = _Watchdog(timeout)
         try:
-            connection.connect()
-            watchdog.check()
-            sock = connection.sock
+            sock = self._connect(parts.hostname, port, started, timeout, watchdog)
+            if parts.scheme == "https":
+                sock.settimeout(_left(started, timeout))
+                sock = (self._context or ssl.create_default_context()).wrap_socket(sock, server_hostname=parts.hostname,
+                                                                                    do_handshake_on_connect=False)
+                watchdog.attach(sock)
+                sock.do_handshake()
+            connection.sock = sock
             sock.settimeout(_left(started, timeout))
             connection.request("GET", parts.path or "/", headers=headers)
             sock.settimeout(_left(started, timeout))
@@ -208,6 +237,25 @@ class StdlibChainHttp:
             connection.close()
             raise watchdog.translate(error) from error
         return _StdlibReply(connection, sock, response, watchdog)
+
+    def _connect(self, host: str, port: int, started: float, timeout: float, watchdog: _Watchdog) -> socket.socket:
+        """Connects to the first address that answers, giving each only the time left before the deadline."""
+        last: Optional[BaseException] = None
+        for family, kind, protocol, _, address in self._resolve(host, port):
+            left = _left(started, timeout)  # raises TimeoutError once the deadline has passed
+            sock = socket.socket(family, kind, protocol)
+            try:
+                sock.settimeout(left)
+                watchdog.attach(sock)
+                sock.connect(address)
+                return sock
+            except TimeoutError:
+                sock.close()
+                raise  # this address had all the time left, so the deadline has passed
+            except OSError as error:
+                sock.close()
+                last = error
+        raise last if last is not None else OSError("%s resolved to no address." % host)
 
 
 class _StdlibReply:

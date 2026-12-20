@@ -2,6 +2,7 @@
 HttpAccountChainSourceShould. The repository is scripted, or a loopback HTTP server for the standard-library layer;
 the documents are the key-history vectors."""
 import http.server
+import socket
 import threading
 import time
 import unittest
@@ -406,6 +407,56 @@ class TheStandardLibraryLayer(unittest.TestCase):
         self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
         self.assertIn("didn't answer within", lookup.message)
         self.assertLess(time.monotonic() - started, 1.2)
+
+    def test_gives_up_connecting_at_the_fetch_timeout_across_several_addresses(self):
+        port = self.server.server_address[1]
+        unroutable = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.255.255.%d" % last, port)) for last in (1, 2, 3)]
+        loopback = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+        http_layer = StdlibChainHttp(resolve=lambda host, _: unroutable + loopback)
+        reader = HttpAccountChainSource(RepositoryLevel("dev", self.origin + "/", ()), HttpAccountChainSourceOptions(fetch_timeout=0.5),
+                                        http_layer, ManualClock())
+        started = time.monotonic()
+        lookup = reader.lookup(ACCOUNT_ID)
+        elapsed = time.monotonic() - started
+        # Where 10.255.255.x is dropped, the deadline ends the lookup; where it's refused at once, the loopback answers.
+        self.assertTrue(isinstance(lookup, AccountChainLookup.Unavailable) or found(lookup, 9, False), lookup)
+        self.assertLess(elapsed, 1.2)
+
+    def test_ends_a_tls_handshake_sent_a_byte_at_a_time_at_the_fetch_timeout(self):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(5)
+
+        def trickle():
+            try:
+                peer, _ = listener.accept()
+            except OSError:
+                return
+            with peer:
+                try:
+                    peer.recv(4096)
+                    peer.sendall(b"\x16\x03\x03\x40\x00")  # a handshake record header promising 16 KiB
+                    for _ in range(60):
+                        time.sleep(0.05)
+                        peer.sendall(b"\x00")
+                except OSError:
+                    pass
+
+        thread = threading.Thread(target=trickle, daemon=True)
+        thread.start()
+        try:
+            origin = "https://127.0.0.1:%d/" % listener.getsockname()[1]
+            reader = HttpAccountChainSource(RepositoryLevel("dev", origin, ()), HttpAccountChainSourceOptions(fetch_timeout=0.3),
+                                            StdlibChainHttp(), ManualClock())
+            started = time.monotonic()
+            lookup = reader.lookup(ACCOUNT_ID)
+            self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+            self.assertIn("didn't answer within", lookup.message)
+            self.assertLess(time.monotonic() - started, 1.2)
+        finally:
+            listener.close()
+            thread.join(5)
 
     def test_an_unreachable_repository_is_unavailable(self):
         closed = http.server.HTTPServer(("127.0.0.1", 0), _Repository)
