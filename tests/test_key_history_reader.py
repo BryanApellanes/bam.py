@@ -318,6 +318,13 @@ class _Repository(http.server.BaseHTTPRequestHandler):
             self._trickle(b"HTTP/1.1 200 OK\r\nX-Slow: " + b"a" * 60)
         elif self.path.startswith("/slowchunks/"):
             self._trickle(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + b"0" * 60, start=48)
+        elif self.path.startswith("/cut/"):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(self.document)))
+            self.end_headers()
+            self.wfile.write(self.document[:len(self.document) // 2])
+            self.wfile.flush()
+            self.close_connection = True
         elif self.path.startswith("/stall/"):
             self.send_response(200)
             self.send_header("Content-Length", str(len(self.document)))
@@ -501,6 +508,23 @@ class TheStandardLibraryLayer(unittest.TestCase):
             self.assertTrue(seen.get("eof"), "the peer saw the connection closed")
         finally:
             listener.close()
+
+    def test_falls_back_when_a_body_breaks_off_before_its_content_length(self):
+        clock = ManualClock()
+        cut = self.reader("/cut/")
+        self.assertIsInstance(cut.lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
+
+        class Switching(StdlibChainHttp):
+            def open(inner, url, headers, timeout):
+                return StdlibChainHttp.open(inner, url.replace("/keys/", "/cut/keys/") if inner.cut else url, headers, timeout)
+
+        layer = Switching()
+        layer.cut = False
+        reader = HttpAccountChainSource(RepositoryLevel("dev", self.origin + "/", ()), None, layer, clock)
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID), 9, False))
+        clock.advance(6 * MINUTES)
+        layer.cut = True
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID, 9), 9, True))
 
     def test_an_unreachable_repository_is_unavailable(self):
         closed = http.server.HTTPServer(("127.0.0.1", 0), _Repository)

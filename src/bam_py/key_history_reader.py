@@ -286,7 +286,12 @@ class _StdlibReply:
         self._watchdog.check()
         try:
             self._sock.settimeout(timeout)
-            return self._response.read1(size)
+            chunk = self._response.read1(size)
+            if not chunk and self._response.length:
+                # read1 returns b"" when the connection closes before the declared Content-Length; that's a broken
+                # body, which falls back like any other, not the end of a document.
+                raise http.client.IncompleteRead(b"", self._response.length)
+            return chunk
         except BaseException as error:
             raise self._watchdog.translate(error) from error
 
