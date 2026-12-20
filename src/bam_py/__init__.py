@@ -110,7 +110,7 @@ from .keys import (
 )
 from .proof import ProofSigner
 from .token import client_token, decode_token, encode_token, verify_token
-from .transport import HttpTransport, Response, Transport
+from .transport import DEFAULT_MAXIMUM_RESPONSE_BYTES, HttpTransport, Response, ResponseTooLarge, Transport
 
 __version__ = "0.1.0"
 
@@ -204,9 +204,11 @@ __all__ = [
     "BamError",
     "FileActorKeyStore",
     "HttpTransport",
+    "DEFAULT_MAXIMUM_RESPONSE_BYTES",
     "MemoryActorKeyStore",
     "ProofSigner",
     "Response",
+    "ResponseTooLarge",
     "Transport",
     "b64url_decode",
     "b64url_encode",
