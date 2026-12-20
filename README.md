@@ -83,6 +83,9 @@ print(response.status, response.body)
 | `der_to_raw`, `raw_to_der` | The two forms of an ECDSA signature. |
 | `fingerprint_of` | The name of a public key, as the host reports it. |
 | `HttpTransport` | Sends a request without changing its target. Replace it by passing `transport=`. |
+| `HttpAccountChainSource` | Looks up an account's key chain in a key repository and verifies it. |
+| `AccountKeyChainVerifier`, `verify_account_key_chain` | Verify an account key chain from genesis. |
+| `decode_key_history`, `encode_key_history`, `KeyHistoryProjection` | Key history documents. |
 
 Tokens here say `ES256` in their header but carry DER signatures, so a JWT library cannot make or
 check them. Use the functions above.
@@ -141,6 +144,69 @@ It refuses what fails at step 3 (`BadSignature`), or for the device certificate 
 and the certificate rules, so for those certificates it can give a different refusal code. No valid
 vector is affected.
 
+## Looking up an account's keys
+
+A key repository publishes each account's key chain (bam.protocol's `spec/key-history.md`). The
+repository is a mirror, not a root of trust: `HttpAccountChainSource` checks every document it gets
+and returns a chain only when it verified from genesis.
+
+```python
+from bam_py import AccountChainLookup, HttpAccountChainSource, RepositoryLevel
+
+level = RepositoryLevel("dev", "https://dev.keys.example/")   # dev, test or prod; there is no default
+source = HttpAccountChainSource(level)
+
+lookup = source.lookup(account_id, minimum_head_seq=0)
+if isinstance(lookup, AccountChainLookup.Found):
+    state = lookup.state
+    print(state.head_seq, sorted(state.devices))
+    print(state.key_status_at(fingerprint))           # Current, Removed (and why) or Unknown
+else:
+    print(lookup)                                     # NotFound, Refused(code, message) or Unavailable(message)
+```
+
+What a lookup does:
+
+1. It fetches `<base>keys/<accountId>`, with an `ETag` for the cached chain, and never follows a
+   redirect. One timeout (`fetch_timeout`, 10 seconds) covers the request and the whole body.
+2. It refuses a document over the size limit (`TooLarge`), one that doesn't read (`Malformed`),
+   one for another level or account (`WrongLevel`, `WrongAccount`), one whose envelopes don't verify
+   at its level (`Unverified`), and one whose head or key lines disagree with its envelopes
+   (`ProjectionDisagrees`).
+3. It keeps each verified chain for `cache_for` (5 minutes). A chain that extends the cached one
+   replaces it. A shorter chain gets the cached one back. A chain that differs from it is `Rewound`,
+   and a 404 keeps it. So a repository can hold back a removal, but can't undo one this reader has
+   seen.
+4. When the repository can't be reached, times out or answers with any other status, it uses the
+   cached chain if that reaches `minimum_head_seq`. Otherwise the answer is `Unavailable`. Read that
+   as unverified, never as valid.
+
+The cache is bounded by `maximum_cached_accounts` and `maximum_cached_bytes` (see
+`HttpAccountChainSourceOptions`), and is lost on restart. Pass `clock=` to move time in tests, and
+`http=` to replace the HTTP layer (`StdlibChainHttp` by default).
+
+To try it against a local stand-in, serve a vector document from a folder:
+
+```sh
+mkdir -p standin/keys
+python -c "import json; d = json.load(open('tests/vectors/key-history.json')); \
+open('standin/keys/' + d['accountId'], 'w').write(d['documents'][-1]['documentJson'])"
+python -m http.server 8000 --bind 127.0.0.1 --directory standin
+```
+
+```python
+from bam_py import HttpAccountChainSource, KeyHistoryProjection, RepositoryLevel
+
+account_id = "df49599f403100c50c563c27e66a16c7c0e763596fcc66dd9973c0863fd2a837"
+source = HttpAccountChainSource(RepositoryLevel("dev", "http://127.0.0.1:8000/"))
+lookup = source.lookup(account_id)
+for line in KeyHistoryProjection().project(lookup.chain, lookup.state).keys:
+    print(line.role, line.name, line.fingerprint[:12], line.removal)
+```
+
+The chain verifier covers entries signed by device keys. Entries signed by recovery passkeys, and
+`reset-devices`, are refused as `NotYetSupported` until bam.protocol#103 part C defines their rules.
+
 ## Tests
 
     pip install -e .
@@ -152,6 +218,9 @@ vector is affected.
   `tests/vectors/SOURCE.md` names the commit, and `tools/sync_vectors.py` refreshes them.
 - `tests/test_client.py` runs the whole flow against a stand-in host on a loopback port. The
   stand-in's judgement of request proofs is itself held to the vectors.
+- `tests/test_account_key_chain.py`, `tests/test_key_history.py` and `tests/test_key_history_reader.py`
+  hold the chain verifier, the key history documents and the reader to the vectors and to
+  bam.protocol's C# tests.
 - `tests/test_wire.py` compares what the client writes with the recorded messages, and holds the
   stand-in to the answers the specification lists, so it refuses what a real host refuses.
 
@@ -163,3 +232,4 @@ vector is affected.
 - A test against a real C# host.
 - The SKIP certificate and chain rules for content signatures (step 4). Until they are ported, pass
   `RULES_NOT_PORTED`.
+- Account key chain entries signed by recovery passkeys (bam.protocol#103 part C).
