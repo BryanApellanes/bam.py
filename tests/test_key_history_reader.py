@@ -1,0 +1,387 @@
+"""HttpAccountChainSource's cache, its offline behaviour and what it refuses (bam.py#8), mirroring bam.protocol's
+HttpAccountChainSourceShould. The repository is scripted, or a loopback HTTP server for the standard-library layer;
+the documents are the key-history vectors."""
+import http.server
+import threading
+import time
+import unittest
+
+from bam_py import (
+    AccountChainLookup,
+    AccountKeyStatusKind,
+    HttpAccountChainSource,
+    HttpAccountChainSourceOptions,
+    RepositoryLevel,
+    StdlibChainHttp,
+)
+from chain_fixture import (
+    ACCOUNT_ID,
+    REPOSITORY,
+    Background,
+    BrokenBody,
+    FakeReply,
+    GatedHttp,
+    ManualClock,
+    ScriptedHttp,
+    account_id_of,
+    dev_level,
+    document_at,
+    envelope_bytes,
+    forked_document,
+    json_reply,
+    other_account_document,
+    status_reply,
+)
+
+MINUTES = 60
+
+
+def source(http, clock=None, options=None):
+    return HttpAccountChainSource(dev_level(), options, http, clock or ManualClock())
+
+
+def found(lookup, head_seq=None, from_cache=None):
+    return (isinstance(lookup, AccountChainLookup.Found)
+            and (head_seq is None or lookup.state.head_seq == head_seq)
+            and (from_cache is None or lookup.from_cache == from_cache))
+
+
+class TheCache(unittest.TestCase):
+    def test_fetches_once_then_serves_from_the_cache(self):
+        http = ScriptedHttp(json_reply(document_at(9)))
+        reader = source(http)
+        first = reader.lookup(ACCOUNT_ID, 0)
+        second = reader.lookup(ACCOUNT_ID, 9)
+        chain = reader.find(ACCOUNT_ID)
+        self.assertTrue(found(first, 9, False), first)
+        self.assertTrue(found(second, from_cache=True), second)
+        self.assertEqual(len(chain.envelopes), 10)
+        self.assertEqual(len(http.seen), 1)
+        self.assertEqual(http.seen[0][0], REPOSITORY + "keys/" + ACCOUNT_ID)
+        self.assertEqual(http.seen[0][1].get("Accept"), "application/json")
+        self.assertNotIn("If-None-Match", http.seen[0][1])
+
+    def test_fetches_when_the_cached_chain_does_not_reach_the_seq(self):
+        http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
+        reader = source(http)
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID, 0), 7))
+        self.assertEqual(len(reader.find(ACCOUNT_ID, 9).envelopes), 10)
+        self.assertEqual(len(http.seen), 2)
+
+    def test_revalidates_with_the_etag_and_sees_a_later_removal(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(7), '"h7"'), status_reply(304), json_reply(document_at(9), '"h9"'))
+        reader = source(http, clock)
+        first = reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        revalidated = reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        later = reader.lookup(ACCOUNT_ID)
+        third = first.state.device_listed_at(4).device_fingerprint
+        self.assertTrue(found(revalidated, 7, True), revalidated)
+        self.assertEqual(http.seen[1][1].get("If-None-Match"), '"h7"')
+        self.assertEqual(first.state.key_status_at(third).kind, AccountKeyStatusKind.CURRENT)
+        after = later.state.key_status_at(third)
+        self.assertEqual((after.kind, after.reason, after.removed_seq), (AccountKeyStatusKind.REMOVED, "compromised", 9))
+        self.assertEqual(len(http.seen), 3)
+        # A 304 keeps the cached entry and its ETag.
+        self.assertEqual(http.seen[2][1].get("If-None-Match"), '"h7"')
+
+    def test_answers_a_shorter_chain_with_the_cached_one(self):
+        clock = ManualClock()
+        reader = source(ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7))), clock)
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        shorter = reader.lookup(ACCOUNT_ID)
+        self.assertTrue(found(shorter, 9, True), shorter)
+        self.assertEqual(len(reader.find(ACCOUNT_ID).envelopes), 10)
+
+    def test_refuses_a_chain_that_forks_below_the_cached_head(self):
+        clock = ManualClock()
+        reader = source(ScriptedHttp(json_reply(document_at(9)), json_reply(forked_document()), None), clock)
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        forked = reader.lookup(ACCOUNT_ID)
+        self.assertIsInstance(forked, AccountChainLookup.Refused)
+        self.assertEqual(forked.code, "Rewound")
+        self.assertTrue(found(source(ScriptedHttp(json_reply(forked_document())), clock).lookup(ACCOUNT_ID), 7))
+        # The cached head 9 is still there: with the repository gone, it answers.
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID), 9, True))
+
+    def test_returns_not_found_but_keeps_the_cached_head_on_404(self):
+        clock = ManualClock()
+        reader = source(ScriptedHttp(json_reply(document_at(9)), status_reply(404), json_reply(forked_document()),
+                                     json_reply(document_at(7))), clock)
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        missing = reader.lookup(ACCOUNT_ID)
+        forked = reader.lookup(ACCOUNT_ID)
+        older = reader.lookup(ACCOUNT_ID)
+        self.assertIsInstance(missing, AccountChainLookup.NotFound)
+        self.assertEqual(getattr(forked, "code", None), "Rewound")
+        self.assertTrue(found(older, 9), older)
+
+    def test_a_304_without_a_cached_chain_is_unavailable(self):
+        self.assertIsInstance(source(ScriptedHttp(status_reply(304))).lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
+
+
+class OverlappingLookups(unittest.TestCase):
+    def seeded(self):
+        clock = ManualClock()
+        http = GatedHttp()
+        reader = source(http, clock)
+        seed = Background(lambda: reader.lookup(ACCOUNT_ID))
+        http.wait_for_request()
+        http.answer(0, json_reply(document_at(7), '"h7"'))
+        self.assertTrue(found(seed.get(), 7))
+        clock.advance(6 * MINUTES)
+        return http, reader
+
+    def test_keep_the_cached_head_when_they_answer_out_of_order(self):
+        http, reader = self.seeded()
+        slow200 = Background(lambda: reader.lookup(ACCOUNT_ID))
+        http.wait_for_request()
+        slow304 = Background(lambda: reader.lookup(ACCOUNT_ID))
+        http.wait_for_request()
+        fast = Background(lambda: reader.lookup(ACCOUNT_ID, 9))
+        http.wait_for_request()
+        http.answer(3, json_reply(document_at(9), '"h9"'))
+        newer = fast.get()
+        http.answer(1, json_reply(document_at(7), '"h7"'))
+        http.answer(2, status_reply(304))
+        older200, older304 = slow200.get(), slow304.get()
+        afterwards = reader.lookup(ACCOUNT_ID)
+        self.assertTrue(found(newer, 9, False), newer)
+        self.assertTrue(found(older200, 9), older200)
+        self.assertTrue(found(older304, 9), older304)
+        self.assertTrue(found(afterwards, 9, True), afterwards)
+
+    def test_fall_back_to_the_chain_cached_now_not_the_one_the_lookup_started_with(self):
+        http, reader = self.seeded()
+        failing500 = Background(lambda: reader.lookup(ACCOUNT_ID))
+        http.wait_for_request()
+        failing_reset = Background(lambda: reader.lookup(ACCOUNT_ID))
+        http.wait_for_request()
+        newer = Background(lambda: reader.lookup(ACCOUNT_ID, 9))
+        http.wait_for_request()
+        http.answer(3, json_reply(document_at(9)))
+        stored = newer.get()
+        http.answer(1, status_reply(500))
+        http.answer(2, FakeReply(200, stream=BrokenBody(False)))
+        self.assertTrue(found(stored, 9), stored)
+        self.assertTrue(found(failing500.get(), 9, True))
+        self.assertTrue(found(failing_reset.get(), 9, True))
+
+
+class Offline(unittest.TestCase):
+    def test_falls_back_when_the_body_stalls_or_breaks(self):
+        quick = HttpAccountChainSourceOptions(fetch_timeout=0.3)
+        clock = ManualClock()
+        stalled = source(ScriptedHttp(FakeReply(200, stream=BrokenBody(True))), clock, quick)
+        reset = source(ScriptedHttp(FakeReply(200, stream=BrokenBody(False))), clock, quick)
+        with_cache = source(ScriptedHttp(json_reply(document_at(9)), lambda: FakeReply(200, stream=BrokenBody(True))), clock, quick)
+        with_cache.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        started = time.monotonic()
+        stall = stalled.lookup(ACCOUNT_ID)
+        elapsed = time.monotonic() - started
+        self.assertIsInstance(stall, AccountChainLookup.Unavailable)
+        self.assertLess(elapsed, 5)
+        self.assertIsInstance(reset.lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
+        self.assertTrue(found(with_cache.lookup(ACCOUNT_ID, 9), 9, True))
+
+    def test_a_layer_that_overruns_the_timeout_still_counts_as_a_timeout(self):
+        class Slow:
+            def open(self, url, headers, timeout):
+                time.sleep(0.4)
+                return json_reply(document_at(9))
+
+        lookup = source(Slow(), options=HttpAccountChainSourceOptions(fetch_timeout=0.2)).lookup(ACCOUNT_ID)
+        self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+        self.assertIn("didn't answer within", lookup.message)
+
+    def test_fails_closed_with_no_cache(self):
+        unreachable = source(ScriptedHttp(None))
+        self.assertIsInstance(unreachable.lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
+        self.assertIsNone(unreachable.find(ACCOUNT_ID))
+        self.assertIsInstance(source(ScriptedHttp(status_reply(503))).lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
+        for status in (301, 302, 307, 308):
+            redirected = source(ScriptedHttp(status_reply(status, {"Location": "https://elsewhere.example/keys/x"})))
+            self.assertIsInstance(redirected.lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
+
+    def test_uses_a_cached_chain_offline_only_when_it_reaches_the_seq(self):
+        clock = ManualClock()
+        reader = source(ScriptedHttp(json_reply(document_at(9)), None), clock)
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(3600)
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID, 9), from_cache=True))
+        self.assertIsInstance(reader.lookup(ACCOUNT_ID, 10), AccountChainLookup.Unavailable)
+
+
+class Limits(unittest.TestCase):
+    def test_refuses_a_document_over_the_size_limit(self):
+        small = HttpAccountChainSourceOptions(maximum_document_bytes=100, maximum_cached_bytes=75)
+        lookup = source(ScriptedHttp(json_reply(document_at(9))), options=small).lookup(ACCOUNT_ID)
+        self.assertEqual(getattr(lookup, "code", None), "TooLarge")
+
+        class Declared:
+            def __init__(self):
+                self.read_called = False
+                self.status = 200
+                self.headers = {"content-length": "101"}
+
+            def read(self, size, timeout):
+                self.read_called = True
+                return b""
+
+            def close(self):
+                pass
+
+        reply = Declared()
+        lookup = source(ScriptedHttp(reply), options=small).lookup(ACCOUNT_ID)
+        self.assertEqual(getattr(lookup, "code", None), "TooLarge")
+        self.assertFalse(reply.read_called)
+
+    def test_evicts_the_oldest_account_when_the_byte_budget_is_full(self):
+        first, second = document_at(0), other_account_document()
+        largest = max(len(first), len(second))
+        tight = HttpAccountChainSourceOptions(maximum_document_bytes=largest, maximum_cached_bytes=largest * 3 // 4)
+        a, b = envelope_bytes(first), envelope_bytes(second)
+        self.assertIsNone(tight.problem())
+        self.assertTrue(a <= tight.maximum_cached_bytes and b <= tight.maximum_cached_bytes and a + b > tight.maximum_cached_bytes)
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(first), json_reply(second), json_reply(first))
+        reader = source(http, clock, tight)
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID), 0))
+        clock.advance(1)
+        self.assertTrue(found(reader.lookup(account_id_of(second)), 0))
+        kept = reader.lookup(account_id_of(second))
+        evicted = reader.lookup(ACCOUNT_ID)
+        self.assertTrue(found(kept, from_cache=True), kept)
+        self.assertTrue(found(evicted, from_cache=False), evicted)
+        self.assertEqual(len(http.seen), 3)
+
+    def test_evicts_the_oldest_account_when_the_account_limit_is_reached(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9)), json_reply(other_account_document()), json_reply(document_at(9)))
+        reader = source(http, clock, HttpAccountChainSourceOptions(maximum_cached_accounts=1))
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(1)
+        other = account_id_of(other_account_document())
+        reader.lookup(other)
+        kept = reader.lookup(other)
+        evicted = reader.lookup(ACCOUNT_ID)
+        self.assertTrue(found(kept, from_cache=True))
+        self.assertTrue(found(evicted, 9, False))
+        self.assertEqual(len(http.seen), 3)
+
+    def test_refuses_options_and_levels_it_cannot_use(self):
+        options = HttpAccountChainSourceOptions
+        for bad in (options(cache_for=-1), options(fetch_timeout=0), options(fetch_timeout=7200), options(maximum_cached_bytes=0),
+                    options(maximum_document_bytes=1000, maximum_cached_bytes=749), options(maximum_entries=0),
+                    options(maximum_cached_accounts=0), options(maximum_document_bytes=0), options(fetch_timeout=float("nan")),
+                    options(maximum_entries=True)):
+            with self.subTest(bad):
+                self.assertIsNotNone(bad.problem())
+        self.assertIsNone(options(maximum_document_bytes=1000, maximum_cached_bytes=750, fetch_timeout=3600).problem())
+        self.assertIsNone(options().problem())
+        with self.assertRaises(ValueError):
+            HttpAccountChainSource(RepositoryLevel("dev", "http://keys.example/", ()))
+        with self.assertRaises(ValueError):
+            HttpAccountChainSource(dev_level(), options(cache_for=-1))
+        with self.assertRaises(TypeError):
+            HttpAccountChainSource()  # no default level
+        http = ScriptedHttp(json_reply(document_at(9)))
+        with self.assertRaises(ValueError):
+            source(http).lookup("../admin")
+        self.assertEqual(http.seen, [])
+
+
+class _Repository(http.server.BaseHTTPRequestHandler):
+    """A loopback key repository for the standard-library layer: /keys/<id> with an ETag, /moved redirects there,
+    and /stall sends headers and part of a body, then nothing."""
+
+    document = b""
+    requests = []
+
+    def do_GET(self):
+        type(self).requests.append((self.path, self.headers.get("If-None-Match")))
+        if self.path.startswith("/moved/"):
+            self.send_response(302)
+            self.send_header("Location", "/keys/" + ACCOUNT_ID)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif self.path.startswith("/stall/"):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(self.document)))
+            self.end_headers()
+            self.wfile.write(self.document[:10])
+            self.wfile.flush()
+            time.sleep(1.5)
+        elif self.headers.get("If-None-Match") == '"h9"':
+            self.send_response(304)
+            self.send_header("ETag", '"h9"')
+            self.end_headers()
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("ETag", '"h9"')
+            self.send_header("Content-Length", str(len(self.document)))
+            self.end_headers()
+            self.wfile.write(self.document)
+
+    def log_message(self, *args):
+        pass
+
+
+class TheStandardLibraryLayer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        _Repository.document = document_at(9)
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Repository)
+        cls.server.daemon_threads = True
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.origin = "http://127.0.0.1:%d" % cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def setUp(self):
+        _Repository.requests = []
+
+    def reader(self, path="/", options=None, clock=None):
+        return HttpAccountChainSource(RepositoryLevel("dev", self.origin + path, ()), options, StdlibChainHttp(), clock or ManualClock())
+
+    def test_fetches_verifies_and_revalidates_with_the_etag(self):
+        clock = ManualClock()
+        reader = self.reader(clock=clock)
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID), 9, False))
+        clock.advance(6 * MINUTES)
+        self.assertTrue(found(reader.lookup(ACCOUNT_ID), 9, True))
+        self.assertEqual(_Repository.requests, [("/keys/" + ACCOUNT_ID, None), ("/keys/" + ACCOUNT_ID, '"h9"')])
+
+    def test_does_not_follow_a_redirect(self):
+        lookup = self.reader("/moved/").lookup(ACCOUNT_ID)
+        self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+        self.assertIn("302", lookup.message)
+        self.assertEqual(_Repository.requests, [("/moved/keys/" + ACCOUNT_ID, None)])
+
+    def test_ends_a_stalled_body_at_the_fetch_timeout(self):
+        started = time.monotonic()
+        lookup = self.reader("/stall/", HttpAccountChainSourceOptions(fetch_timeout=0.3)).lookup(ACCOUNT_ID)
+        self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+        self.assertLess(time.monotonic() - started, 1.2)
+
+    def test_an_unreachable_repository_is_unavailable(self):
+        closed = http.server.HTTPServer(("127.0.0.1", 0), _Repository)
+        port = closed.server_address[1]
+        closed.server_close()
+        reader = HttpAccountChainSource(RepositoryLevel("dev", "http://127.0.0.1:%d/" % port, ()), None, StdlibChainHttp(), ManualClock())
+        self.assertIsInstance(reader.lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
+
+
+if __name__ == "__main__":
+    unittest.main()
