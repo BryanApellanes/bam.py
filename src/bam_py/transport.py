@@ -98,8 +98,9 @@ class HttpTransport:
     def _read(self, reply: http.client.HTTPResponse) -> bytes:
         """The body, refused as soon as it's known to be bigger than the limit: from Content-Length when the host
         sends one, else once one byte more than the limit has arrived."""
-        declared = reply.getheader("Content-Length")
-        if declared is not None and declared.strip().isdigit() and int(declared) > self._maximum:
+        # http.client has already parsed Content-Length (None when absent, chunked or unreadable), and it never reads
+        # past it; deciding on its number keeps an odd header such as a superscript digit from raising here.
+        if reply.length is not None and reply.length > self._maximum:
             raise ResponseTooLarge(self._maximum)
         body = bytearray()
         while len(body) <= self._maximum:

@@ -11,10 +11,11 @@ Bodies are not encrypted by this library. Use HTTPS.
 
 ## Install
 
-    pip install bam.py
+Not on PyPI yet (bam.py#10). From a checkout:
 
-The import name is `bam_py`. It needs Python 3.10 or later and the `cryptography` package. To work on
-it, `pip install -e .` from a checkout.
+    pip install .
+
+The import name is `bam_py`. It needs Python 3.10 or later and the `cryptography` package.
 
 ## What 0.1 doesn't do
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bam.py"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Python client for Bam services: actor authentication and signed requests."
 readme = "README.md"
 license = "MIT"
@@ -36,6 +36,9 @@ Specification = "https://github.com/BryanApellanes/bam.protocol/blob/bam_protoco
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "bam_py.__version__" }
 
 [tool.setuptools.package-data]
 bam_py = ["py.typed"]
