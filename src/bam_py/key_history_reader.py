@@ -143,7 +143,8 @@ class _Watchdog:
     """The timer that ends a fetch at its deadline once a socket exists: when the time runs out it shuts the attached
     socket down, so the TLS handshake, the status line, headers, chunk sizes and the body all stop there, however slowly
     the repository sends them. Connecting is bounded separately (each address gets only the time left). After it fires,
-    any failure of the fetch is reported as a timeout."""
+    any failure of the fetch is reported as a timeout. Each fetch that goes to the network starts one timer thread, which
+    is fine for a client making a handful of lookups but not for thousands at once."""
 
     def __init__(self, timeout: float):
         self._lock = threading.Lock()
@@ -180,12 +181,14 @@ class _Watchdog:
                 raise TimeoutError("The fetch timeout has passed.")
 
     def translate(self, error: BaseException) -> BaseException:
-        """The error to raise for a failure: a timeout once the watchdog has fired, else the failure itself."""
-        return TimeoutError("The fetch timeout has passed.") if self.fired else error
+        """The error to raise for a failure: a timeout once the watchdog has fired, else the failure itself. Anything
+        that isn't an Exception (KeyboardInterrupt, SystemExit) passes through unchanged."""
+        return TimeoutError("The fetch timeout has passed.") if self.fired and isinstance(error, Exception) else error
 
     def cancel(self) -> None:
         with self._lock:
             self._closed = True
+            self._sock = None
         self._timer.cancel()
 
 
@@ -219,7 +222,10 @@ class StdlibChainHttp:
             raise ValueError("Only http and https addresses can be fetched.")
         started = time.monotonic()
         watchdog = _Watchdog(timeout)
+        sock: Optional[socket.socket] = None
         try:
+            # Connecting here rather than with connection.connect() puts it under the deadline. That skips http.client's
+            # TCP_NODELAY and its connect audit event, neither of which matters for one GET with no body.
             sock = self._connect(parts.hostname, port, started, timeout, watchdog)
             if parts.scheme == "https":
                 sock.settimeout(_left(started, timeout))
@@ -234,12 +240,17 @@ class StdlibChainHttp:
             response = connection.getresponse()
         except BaseException as error:
             watchdog.cancel()
+            if sock is not None and sock is not connection.sock:
+                sock.close()  # connected (or wrapped) but not yet handed to the connection, which can't close it
             connection.close()
             raise watchdog.translate(error) from error
         return _StdlibReply(connection, sock, response, watchdog)
 
     def _connect(self, host: str, port: int, started: float, timeout: float, watchdog: _Watchdog) -> socket.socket:
-        """Connects to the first address that answers, giving each only the time left before the deadline."""
+        """Connects to the first address that answers, in the order the resolver gives, each with only the time left
+        before the deadline. An address that never answers can use the whole budget, so a client with a broken IPv6
+        route may never reach an IPv4 address listed after it; the C# HttpClient connects the same way. Trying
+        addresses in parallel (Happy Eyeballs) would fix that, for both readers together."""
         last: Optional[BaseException] = None
         for family, kind, protocol, _, address in self._resolve(host, port):
             left = _left(started, timeout)  # raises TimeoutError once the deadline has passed
@@ -310,7 +321,7 @@ class HttpAccountChainSource:
     chain that differs from it is refused as Rewound. The anchor lasts only as long as the cache entry.
 
     ``http`` sends the requests (StdlibChainHttp by default). ``clock`` gives the time in seconds that the cache ages by
-    (time.time by default). The fetch deadline runs on time.monotonic. Raises ValueError when the level or the options
+    (time.monotonic by default). The fetch deadline runs on time.monotonic. Raises ValueError when the level or the options
     can't be used.
     """
 
@@ -323,7 +334,7 @@ class HttpAccountChainSource:
         self.level = level
         self._options = options
         self._http = http or StdlibChainHttp()
-        self._clock = clock or time.time
+        self._clock = clock or time.monotonic
         self._verifier = AccountKeyChainVerifier(level.level, maximum_entries=options.maximum_entries)
         self._projection = KeyHistoryProjection()
         self._lock = threading.Lock()

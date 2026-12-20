@@ -113,7 +113,7 @@ def decode_key_history(data: bytes, maximum_entries: int = DEFAULT_MAXIMUM_ENTRI
         text = bytes(data).decode("utf-8")
     except UnicodeDecodeError:
         raise KeyHistoryError("The document has a string that isn't valid text.") from None
-    if text.startswith("﻿"):
+    if text.startswith("\ufeff"):
         text = text[1:]
     if _depth(text) > MAXIMUM_DOCUMENT_DEPTH:
         raise KeyHistoryError("The document is nested deeper than %d." % MAXIMUM_DOCUMENT_DEPTH)
@@ -175,7 +175,7 @@ class RepositoryLevel:
             port_ok = parts is not None and (parts.port is None or parts.port >= 0)
         except ValueError:
             parts, port_ok = None, False
-        if parts is None or not parts.scheme or not parts.hostname or not port_ok:
+        if parts is None or not parts.scheme or not parts.hostname or not port_ok or not parts.hostname.isascii():
             return "base_uri must be an absolute address."
         if not (parts.scheme == "https" or (parts.scheme == "http" and _is_loopback(parts.hostname))):
             return "base_uri must be HTTPS, or HTTP to a loopback host."

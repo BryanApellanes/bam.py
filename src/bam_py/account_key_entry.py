@@ -591,7 +591,7 @@ def _device_problem(device: AccountDeviceKey) -> Optional[str]:
         return "The request key must be a different key from the device key."
     if not _is_name(device.name):
         return "name must be 1 to %d code points, with no Unicode White_Space at either end." % MAXIMUM_NAME_LENGTH
-    if " " in device.name or " " in device.name:
+    if "\u2028" in device.name or "\u2029" in device.name:
         return "name may not contain a line or paragraph separator (U+2028, U+2029): a screen could show one name as two lines."
     return None if device.protection in Protection.ALL else "protection is not software, hardware or strongbox."
 
@@ -611,7 +611,7 @@ def _field_problem(field: str) -> Optional[str]:
     for c in field:
         if unicodedata.category(c) == "Cc":
             return "contains a control character."
-        if c in "  ":
+        if c in "\u2028\u2029":
             return "contains a line or paragraph separator."
         if 0xD800 <= ord(c) <= 0xDFFF:
             return "is not valid text (a lone surrogate)."

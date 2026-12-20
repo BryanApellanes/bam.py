@@ -1,11 +1,13 @@
 """HttpAccountChainSource's cache, its offline behaviour and what it refuses (bam.py#8), mirroring bam.protocol's
 HttpAccountChainSourceShould. The repository is scripted, or a loopback HTTP server for the standard-library layer;
 the documents are the key-history vectors."""
+import gc
 import http.server
 import socket
 import threading
 import time
 import unittest
+import warnings
 
 from bam_py import (
     AccountChainLookup,
@@ -457,6 +459,46 @@ class TheStandardLibraryLayer(unittest.TestCase):
         finally:
             listener.close()
             thread.join(5)
+
+    def test_closes_the_socket_when_the_tls_handshake_fails(self):
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(5)
+        seen = {}
+
+        def plaintext():
+            try:
+                peer, _ = listener.accept()
+            except OSError:
+                return
+            with peer:
+                try:
+                    peer.recv(4096)
+                    peer.sendall(b"HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n")
+                    peer.settimeout(1)
+                    seen["eof"] = peer.recv(1) == b""
+                except TimeoutError:
+                    seen["eof"] = False  # still open a second later: the reader didn't close it
+                except OSError:
+                    seen["eof"] = True  # a reset is a close too
+
+        thread = threading.Thread(target=plaintext, daemon=True)
+        thread.start()
+        try:
+            origin = "https://127.0.0.1:%d/" % listener.getsockname()[1]
+            reader = HttpAccountChainSource(RepositoryLevel("dev", origin, ()), HttpAccountChainSourceOptions(fetch_timeout=2),
+                                            StdlibChainHttp(), ManualClock())
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always", ResourceWarning)
+                lookup = reader.lookup(ACCOUNT_ID)
+                gc.collect()
+            thread.join(5)
+            self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+            self.assertEqual([str(w.message) for w in caught if issubclass(w.category, ResourceWarning)], [])
+            self.assertTrue(seen.get("eof"), "the peer saw the connection closed")
+        finally:
+            listener.close()
 
     def test_an_unreachable_repository_is_unavailable(self):
         closed = http.server.HTTPServer(("127.0.0.1", 0), _Repository)

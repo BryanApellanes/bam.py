@@ -179,7 +179,7 @@ class TheRepositoryLevel(unittest.TestCase):
                         {"base_uri": "https://user@keys.example/"}, {"base_uri": "keys.example/"},
                         {"base_uri": "ftp://keys.example/"}, {"base_uri": "https://keys.example:99999/"},
                         {"level": "staging"}, {"level": None}, {"trusted_receipt_domains": ("StarTribe.io",)},
-                        {"trusted_receipt_domains": "startribe.io"}):
+                        {"trusted_receipt_domains": "startribe.io"}, {"base_uri": "https://b\u00fccher.example/"}):
             with self.subTest(changes):
                 self.assertIsNotNone(problem(**changes))
 
