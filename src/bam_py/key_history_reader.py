@@ -11,6 +11,7 @@ call from several threads at once.
 import http.client
 import re
 import ssl
+import socket
 import threading
 import time
 from dataclasses import dataclass
@@ -138,9 +139,47 @@ class ChainHttp(Protocol):
     def open(self, url: str, headers: dict, timeout: float) -> HttpReply: ...
 
 
+class _Watchdog:
+    """Ends a fetch at its deadline, whatever it is waiting on: a timer shuts the socket down when the time runs out, so
+    connecting, the TLS handshake, the status line, headers, chunk sizes and the body all stop there, however slowly the
+    repository sends them. After it fires, any failure of the fetch is reported as a timeout."""
+
+    def __init__(self, connection, timeout: float):
+        self._connection = connection
+        self._lock = threading.Lock()
+        self.fired = False
+        self._timer = threading.Timer(timeout, self._fire)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _fire(self) -> None:
+        with self._lock:
+            self.fired = True
+            sock = self._connection.sock
+        if sock is not None:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+    def check(self) -> None:
+        """Raises TimeoutError once the deadline has passed (for a socket made after the timer fired)."""
+        with self._lock:
+            if self.fired:
+                raise TimeoutError("The fetch timeout has passed.")
+
+    def translate(self, error: BaseException) -> BaseException:
+        """The error to raise for a failure: a timeout once the watchdog has fired, else the failure itself."""
+        return TimeoutError("The fetch timeout has passed.") if self.fired else error
+
+    def cancel(self) -> None:
+        self._timer.cancel()
+
+
 class StdlibChainHttp:
-    """ChainHttp with the standard library. It never follows redirects, and gives every socket wait only the time
-    left, so a body that stalls or trickles ends at the deadline."""
+    """ChainHttp with the standard library. It never follows redirects. One deadline covers the whole fetch: a watchdog
+    shuts the socket down when it passes, so a repository that sends its headers, chunk sizes or body a byte at a time
+    still ends there. Name resolution isn't covered: the operating system's resolver bounds it."""
 
     def __init__(self, context: Optional[ssl.SSLContext] = None):
         self._context = context
@@ -155,24 +194,28 @@ class StdlibChainHttp:
         else:
             raise ValueError("Only http and https addresses can be fetched.")
         started = time.monotonic()
+        watchdog = _Watchdog(connection, timeout)
         try:
             connection.connect()
+            watchdog.check()
             sock = connection.sock
             sock.settimeout(_left(started, timeout))
             connection.request("GET", parts.path or "/", headers=headers)
             sock.settimeout(_left(started, timeout))
             response = connection.getresponse()
-        except BaseException:
+        except BaseException as error:
+            watchdog.cancel()
             connection.close()
-            raise
-        return _StdlibReply(connection, sock, response)
+            raise watchdog.translate(error) from error
+        return _StdlibReply(connection, sock, response, watchdog)
 
 
 class _StdlibReply:
-    def __init__(self, connection, sock, response):
+    def __init__(self, connection, sock, response, watchdog: _Watchdog):
         self._connection = connection
         self._sock = sock
         self._response = response
+        self._watchdog = watchdog
         self.status = response.status
         self.headers = {name.lower(): value for name, value in response.getheaders()}
 
@@ -181,10 +224,15 @@ class _StdlibReply:
             raise TimeoutError("The fetch timeout has passed.")
         if self._response.isclosed():
             return b""  # http.client closes the response, and its socket, once the whole body is read
-        self._sock.settimeout(timeout)
-        return self._response.read1(size)
+        self._watchdog.check()
+        try:
+            self._sock.settimeout(timeout)
+            return self._response.read1(size)
+        except BaseException as error:
+            raise self._watchdog.translate(error) from error
 
     def close(self) -> None:
+        self._watchdog.cancel()
         self._response.close()
         self._connection.close()
 

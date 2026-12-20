@@ -311,6 +311,10 @@ class _Repository(http.server.BaseHTTPRequestHandler):
             self.send_header("Location", "/keys/" + ACCOUNT_ID)
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif self.path.startswith("/slowheaders/"):
+            self._trickle(b"HTTP/1.1 200 OK\r\nX-Slow: " + b"a" * 60)
+        elif self.path.startswith("/slowchunks/"):
+            self._trickle(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n" + b"0" * 60, start=48)
         elif self.path.startswith("/stall/"):
             self.send_response(200)
             self.send_header("Content-Length", str(len(self.document)))
@@ -329,6 +333,20 @@ class _Repository(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(self.document)))
             self.end_headers()
             self.wfile.write(self.document)
+
+    def _trickle(self, data: bytes, start: int = 17) -> None:
+        """Sends the first bytes at once, then one byte every 50 ms: each socket read gets something, so only a deadline
+        over the whole fetch ends it."""
+        try:
+            self.wfile.write(data[:start])
+            self.wfile.flush()
+            for index in range(start, len(data)):
+                time.sleep(0.05)
+                self.wfile.write(data[index:index + 1])
+                self.wfile.flush()
+        except OSError:
+            pass
+        self.close_connection = True
 
     def log_message(self, *args):
         pass
@@ -373,6 +391,20 @@ class TheStandardLibraryLayer(unittest.TestCase):
         started = time.monotonic()
         lookup = self.reader("/stall/", HttpAccountChainSourceOptions(fetch_timeout=0.3)).lookup(ACCOUNT_ID)
         self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+        self.assertLess(time.monotonic() - started, 1.2)
+
+    def test_ends_headers_sent_a_byte_at_a_time_at_the_fetch_timeout(self):
+        started = time.monotonic()
+        lookup = self.reader("/slowheaders/", HttpAccountChainSourceOptions(fetch_timeout=0.3)).lookup(ACCOUNT_ID)
+        self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+        self.assertIn("didn't answer within", lookup.message)
+        self.assertLess(time.monotonic() - started, 1.2)
+
+    def test_ends_a_chunk_size_sent_a_byte_at_a_time_at_the_fetch_timeout(self):
+        started = time.monotonic()
+        lookup = self.reader("/slowchunks/", HttpAccountChainSourceOptions(fetch_timeout=0.3)).lookup(ACCOUNT_ID)
+        self.assertIsInstance(lookup, AccountChainLookup.Unavailable)
+        self.assertIn("didn't answer within", lookup.message)
         self.assertLess(time.monotonic() - started, 1.2)
 
     def test_an_unreachable_repository_is_unavailable(self):
