@@ -554,7 +554,11 @@ class HomeDomain(unittest.TestCase):
         clock.advance(6 * MINUTES)
         reader.lookup(ACCOUNT_ID)
         to_repository = [headers for url, headers in http.seen if not to_home(url)]
+        to_home_domain = [headers for url, headers in http.seen if to_home(url)]
         self.assertTrue(found(via_home, 9), via_home)
+        # The home domain was asked while the repository's "p7" chain was cached, and was sent no ETag.
+        self.assertEqual(len(to_home_domain), 1)
+        self.assertNotIn("If-None-Match", to_home_domain[0])
         self.assertEqual(to_repository[1].get("If-None-Match"), '"p7"')
         self.assertNotIn("If-None-Match", to_repository[2])
 
