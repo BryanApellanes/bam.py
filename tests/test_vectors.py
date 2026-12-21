@@ -14,6 +14,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from bam_py import (
     MemoryActorKeyStore,
     body_digest,
+    canonical_audience,
     compose,
     decode_token,
     der_to_raw,
@@ -188,6 +189,90 @@ class RequestProofVectors(unittest.TestCase):
                     self.assertFalse(judge_proof(*arguments))
                     checked += 1
         self.assertGreaterEqual(checked, 22)
+
+
+class RequestProofV2Vectors(unittest.TestCase):
+    """Version 2 proofs (bam.py#4, bam.protocol#112): the audience rules, the signed text and the host's verdicts."""
+
+    def setUp(self):
+        self.document = read("request-proof-v2.json")
+
+    def test_canonicalises_each_recorded_audience(self):
+        self.assertGreaterEqual(len(self.document["audiences"]), 11)
+        for case in self.document["audiences"]:
+            with self.subTest(case=case["name"]):
+                self.assertEqual(canonical_audience(case["input"]), case["canonical"])
+                self.assertEqual(canonical_audience(case["canonical"]), case["canonical"])
+
+    def test_refuses_each_recorded_audience(self):
+        self.assertGreaterEqual(len(self.document["refusedAudiences"]), 22)
+        for case in self.document["refusedAudiences"]:
+            with self.subTest(case=case["name"]):
+                with self.assertRaises(ValueError):
+                    canonical_audience(case["input"])
+
+    def test_composes_the_signed_text_of_each_case(self):
+        composed = 0
+        for case in self.document["cases"]:
+            stated = case["headers"].get("X-Bam-Proof-Version")
+            if not case["verified"] or "signedText" not in case:
+                continue
+            with self.subTest(case=case["name"]):
+                version = 1 if stated is None else int(stated)
+                text = compose(case["method"], case["target"], int(case["headers"]["X-Bam-Timestamp"]),
+                               case["headers"]["X-Bam-Proof-Nonce"], bytes.fromhex(case["bodyHex"]), version,
+                               self.document["hostAudience"] if version == 2 else None)
+                self.assertEqual(text, case["signedText"])
+                composed += 1
+        self.assertGreaterEqual(composed, 2)
+
+    def test_judges_each_request_as_recorded(self):
+        caller = public_key(self.document["signingKey"])
+        accepted = tuple(self.document["acceptedVersions"])
+        self.assertGreaterEqual(len(self.document["cases"]), 8)
+        for case in self.document["cases"]:
+            with self.subTest(case=case["name"]):
+                headers = {name.lower(): value for name, value in case["headers"].items()}
+                verdict = judge_proof(case["method"], case["target"], bytes.fromhex(case["bodyHex"]), headers, caller,
+                                      self.document["nowUnixSeconds"], set(), self.document["maxAgeSeconds"],
+                                      accepted_versions=accepted, audience=self.document["hostAudience"])
+                self.assertEqual(verdict, case["verified"])
+
+    def test_composes_version_2_only_with_a_canonical_audience(self):
+        for audience in (None, "https://Www.bamapps.net", "https://www.bamapps.net/"):
+            with self.subTest(audience=audience), self.assertRaises(ValueError):
+                compose("GET", "/", 1790000000, "proof-nonce-0002", b"", 2, audience)
+        for version, audience in ((3, None), (True, None), (1, "https://www.bamapps.net")):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                compose("GET", "/", 1790000000, "proof-nonce-0002", b"", version, audience)
+
+    def test_refuses_an_ipv6_audience_that_embeds_ipv4(self):
+        # Python versions write these differently, so the same text can't be signed everywhere.
+        for audience in ("http://[::ffff:1.2.3.4]", "http://[::ffff:102:304]", "http://[2002:102:304::1]",
+                         "http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]", "http://[::1.2.3.4]"):
+            with self.subTest(audience=audience), self.assertRaises(ValueError):
+                canonical_audience(audience)
+        self.assertEqual(canonical_audience("http://[2001:db8::1]:8080"), "http://[2001:db8::1]:8080")
+
+    def test_produce_vectors_writes_proofs_a_version_1_host_accepts(self):
+        import importlib.util, tempfile
+        tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "tools", "produce_vectors.py")
+        spec = importlib.util.spec_from_file_location("produce_vectors", tools)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "produced.json")
+            module.main(path)
+            with open(path, encoding="utf-8") as handle:
+                proofs = json.load(handle)["requestProofs"]
+        caller = public_key(proofs["signingKey"])
+        self.assertEqual(len(proofs["cases"]), 3)
+        for case in proofs["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertNotIn("X-Bam-Proof-Version", case["headers"])
+                headers = {name.lower(): value for name, value in case["headers"].items()}
+                self.assertTrue(judge_proof(case["method"], case["target"], bytes.fromhex(case["bodyHex"]), headers,
+                                            caller, proofs["nowUnixSeconds"], set()))
 
 
 if __name__ == "__main__":

@@ -49,7 +49,7 @@ from .account_key_entry import (
     encode_account_key_envelope,
     is_canonical_spki,
 )
-from .canonical import body_digest, compose, is_origin_form, is_well_formed_nonce, split_target
+from .canonical import body_digest, canonical_audience, compose, is_origin_form, is_well_formed_nonce, split_target
 from .client import ActorClient, BamError
 from .content_signature import (
     CHAIN_REF_OID,
@@ -213,6 +213,7 @@ __all__ = [
     "b64url_decode",
     "b64url_encode",
     "body_digest",
+    "canonical_audience",
     "client_token",
     "compose",
     "decode_token",

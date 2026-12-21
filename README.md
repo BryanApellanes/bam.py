@@ -26,7 +26,6 @@ The import name is `bam_py`. It needs Python 3.10 or later and the `cryptography
 
 - **Encrypted bodies.** Requests and answers travel as plain JSON, so use HTTPS. Sealed frames come in
   their own release once bam.protocol#116 is settled.
-- **Proof version 2.** Request proofs are version 1 only (bam.py#4).
 - **Recovery passkeys in account key chains.** Entries signed by one, and `reset-devices`, are refused
   as `NotYetSupported` (bam.protocol#103 part C).
 - **Content signature certificate rules.** Step 4 of checking a content signature isn't ported; pass
@@ -70,10 +69,16 @@ print(response.status, response.body)
   On Unix the file is owner-only (0600), and a key file that its group or others can reach is
   refused with `PermissionError`. On Windows it takes the access rules of its directory, so keep it
   in your user profile. Pass `password=` to encrypt it. Whoever can read the file can act as you.
-- **One key per host.** A signed request does not yet name the host it is for
-  ([bam.protocol#112](https://github.com/BryanApellanes/bam.protocol/issues/112)), so a request
-  captured at one host can be replayed, for a few minutes, at another host that knows the same key.
-  Do not use one key at hosts that do not trust each other.
+- **Proof version 2 names the host.** Each request proof signs the host's origin (version 2,
+  [bam.protocol#112](https://github.com/BryanApellanes/bam.protocol/issues/112)), so a request
+  captured at one host fails at another host that knows the same key. The origin defaults to the
+  one you build the client with. Pass `proof_audience=` when the host's operator configured another
+  (its `RequestProofAudience`), and give a Unicode host in its `xn--` form. For a host that doesn't
+  accept version 2 yet, pass `proof_version=1`: version 1 proofs don't name the host, so a request
+  captured at one host can be replayed, for a few minutes, at another that knows the same key, and
+  you should keep one key per host. The client never lowers the version because a host asks.
+  As the specification says, until a host accepts only version 2, don't use one key at hosts that
+  don't trust each other.
 - **HTTPS.** Plain `http` is accepted for a loopback address only. For a host on a network you
   trust, build the transport yourself: `transport=HttpTransport(origin, allow_plain_http=True)`.
 - **Registering is not being admitted.** Until the operator admits your handle, every call but
@@ -96,9 +101,9 @@ print(response.status, response.body)
 |---|---|
 | `ActorClient` | Registers, keeps a token, sends signed requests, invokes operations. |
 | `FileActorKeyStore`, `MemoryActorKeyStore` | Hold the key pair and sign with it. |
-| `ProofSigner` | Makes the four proof headers for one request. |
+| `ProofSigner` | Makes the proof headers for one request (version 2 by default, with `X-Bam-Proof-Version`). |
 | `client_token`, `encode_token`, `decode_token`, `verify_token` | Tokens. |
-| `compose`, `split_target`, `body_digest` | The text a proof signs. |
+| `compose`, `split_target`, `body_digest`, `canonical_audience` | The text a proof signs, and the host origin version 2 signs. |
 | `der_to_raw`, `raw_to_der` | The two forms of an ECDSA signature. |
 | `fingerprint_of` | The name of a public key, as the host reports it. |
 | `HttpTransport` | Sends a request without changing its target. Replace it by passing `transport=`. |

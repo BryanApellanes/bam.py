@@ -26,8 +26,14 @@ MAX_AGE_SECONDS = 300
 ALLOWED_ALGORITHMS = ("sha256withecdsa",)
 
 
-def judge_proof(method, target, body, headers, public_key, now, seen_nonces, max_age=MAX_AGE_SECONDS):
-    """Whether a host with default settings accepts this request's proof. headers has lower-case names."""
+def judge_proof(method, target, body, headers, public_key, now, seen_nonces, max_age=MAX_AGE_SECONDS,
+                accepted_versions=(1,), audience=None):
+    """Whether a host accepts this request's proof. headers has lower-case names. accepted_versions is the host's
+    AcceptedProofVersions (unset means 1) and audience its RequestProofAudience, needed for version 2."""
+    stated = headers.get("x-bam-proof-version")
+    version = 1 if stated is None else {"1": 1, "2": 2}.get(stated)
+    if version is None or version not in accepted_versions:
+        return False
     signature = headers.get("x-bam-body-signature", "")
     timestamp = headers.get("x-bam-timestamp", "")
     nonce = headers.get("x-bam-proof-nonce", "")
@@ -40,7 +46,7 @@ def judge_proof(method, target, body, headers, public_key, now, seen_nonces, max
         return False
     try:
         der = base64.b64decode(signature, validate=True)
-        canonical = compose(method, target, int(timestamp), nonce, body)
+        canonical = compose(method, target, int(timestamp), nonce, body, version, audience if version == 2 else None)
     except ValueError:
         return False
     if not verify(public_key, canonical.encode("utf-8"), der):
@@ -54,7 +60,10 @@ def judge_proof(method, target, body, headers, public_key, now, seen_nonces, max
 class StandInHost:
     """Runs on a loopback port. Registered actors are admitted only when admit(handle) is called."""
 
-    def __init__(self, audience="https://standin.test", clock=time.time, token_seconds=2700):
+    def __init__(self, audience="https://standin.test", clock=time.time, token_seconds=2700, accepted_versions=(1, 2),
+                 proof_audience=None):
+        self.accepted_versions = accepted_versions
+        self.proof_audience = proof_audience
         self.audience = audience
         self.clock = clock
         self.token_seconds = token_seconds
@@ -93,6 +102,7 @@ class StandInHost:
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.origin = "http://127.0.0.1:%d" % self._server.server_address[1]
+        self.proof_audience = self.proof_audience or self.origin
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
         self._thread.start()
 
@@ -142,7 +152,8 @@ class StandInHost:
             status, self.refuse_next_with = self.refuse_next_with, None
             return status, {"detail": "retry later"}, "application/problem+json", {"Retry-After": "30"}
         seen = self.nonces.setdefault(actor, set())
-        if not judge_proof(method, target, body, headers, self.registered[actor], int(self.clock()), seen):
+        if not judge_proof(method, target, body, headers, self.registered[actor], int(self.clock()), seen,
+                           accepted_versions=self.accepted_versions, audience=self.proof_audience):
             return 401, {"detail": "Request proof failed."}, "application/problem+json", None
         if target.split("?")[0] == "/invoke":
             envelope = json.loads(body)

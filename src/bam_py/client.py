@@ -3,7 +3,9 @@ import json
 import threading
 import time
 from typing import Any, Callable
+from urllib.parse import urlsplit
 
+from .canonical import canonical_audience
 from .keys import ActorKeyStore
 from .proof import ProofSigner
 from .token import client_token, decode_token
@@ -14,7 +16,7 @@ _JSON = "application/json"
 _RENEW_MARGIN_SECONDS = 60
 # Headers the client writes itself. A caller's header of the same name, in any case, is dropped.
 _OWN_HEADERS = ("authorization", "x-bam-body-signature", "x-bam-body-signature-algorithm", "x-bam-timestamp",
-                "x-bam-proof-nonce")
+                "x-bam-proof-nonce", "x-bam-proof-version")
 
 
 class BamError(Exception):
@@ -58,6 +60,18 @@ def _error(response: Response) -> BamError:
     return BamError(response.status, detail or "The host gave no reason.", seconds)
 
 
+def _origin_of(address: str) -> str:
+    """The canonical audience for a host address: its scheme and authority. Raises ValueError, naming
+    proof_audience, when they aren't an audience canonical_audience takes."""
+    try:
+        parts = urlsplit(address)
+        return canonical_audience("%s://%s" % (parts.scheme, parts.netloc))
+    except ValueError as error:
+        # The address isn't repeated: it may carry user information, such as a password.
+        raise ValueError("The request proof audience can't be taken from the host address (%s); pass proof_audience."
+                         % error) from None
+
+
 def _read_json(response: Response, what: str) -> Any:
     """The JSON in a 200 answer, or BamError when it is not JSON."""
     try:
@@ -73,6 +87,10 @@ class ActorClient:
     audience is the value the host's operator gave for client tokens, usually the host's public origin.
     With server_tokens off, for a host in client-signed-only mode, each request carries a fresh
     client-signed token and /actor/token is never called.
+    proof_version is the request proof version: 2 by default, which signs proof_audience, the host's origin
+    as its operator configured it (RequestProofAudience); it defaults to the origin of origin. Set
+    proof_version=1 for a host that doesn't accept version 2 yet; it signs no audience, so proof_audience is refused
+    with it. A host in Unicode is given in its xn-- form.
     """
 
     def __init__(
@@ -87,7 +105,11 @@ class ActorClient:
         register_path: str = "/actor/register",
         token_path: str = "/actor/token",
         invoke_path: str = "/invoke",
+        proof_version: int = 2,
+        proof_audience: str | None = None,
     ):
+        if proof_version == 2 and proof_audience is None:
+            proof_audience = _origin_of(origin)
         self.handle = handle
         self._key_store = key_store
         self._audience = audience
@@ -97,7 +119,7 @@ class ActorClient:
         self._register_path = register_path
         self._token_path = token_path
         self._invoke_path = invoke_path
-        self._proofs = ProofSigner(key_store, clock)
+        self._proofs = ProofSigner(key_store, clock, version=proof_version, audience=proof_audience)
         self._lock = threading.Lock()
         self._token: str | None = None
         self._token_expires = 0.0

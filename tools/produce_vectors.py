@@ -39,7 +39,7 @@ def main(path):
         return {"name": name, "key": key, "claims": claims, "signingInput": encoded.rsplit(".", 1)[0], "token": encoded}
 
     def proof(name, method, target, body):
-        headers = ProofSigner(actor, clock=lambda: NOW).sign(method, target, body)
+        headers = ProofSigner(actor, clock=lambda: NOW, version=1).sign(method, target, body)
         return {"name": name, "method": method, "target": target, "bodyHex": body.hex(), "headers": headers, "verified": True}
 
     body = b'{"OperationIdentifier":"Sample.Greeter+Greet, Sample","Arguments":{"name":"Ada"}}'
