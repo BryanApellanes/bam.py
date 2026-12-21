@@ -1,6 +1,6 @@
 name: release
 
-# Publishes bam.py with trusted publishing (GitHub's OIDC token), so there is no API token to store.
+# Publishes bam.py, as the distribution bam-protocol, with trusted publishing (GitHub's OIDC token), so there is no API token to store.
 #
 # - A v* tag publishes to PyPI. The tag must be on main and must equal "v" + bam_py.__version__.
 # - A manual run from main publishes a pre-release to TestPyPI as a dry run. It takes the version to
@@ -8,8 +8,11 @@ name: release
 #   0.1.0); the input is written into the build only, nothing is committed.
 #
 # Dry run, then release:
-#   1. Run "release" from main with version 0.1.0rc1. Then, in a clean venv:
-#        pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ bam.py==0.1.0rc1
+#   1. Run "release" from main with version 0.1.0rc1. Then, in a clean venv, install the dependency
+#      from PyPI and only bam-protocol from TestPyPI (a mixed-index install could take a squatted
+#      dependency from TestPyPI):
+#        pip install "cryptography>=42"
+#        pip install --no-deps -i https://test.pypi.org/simple/ bam-protocol==0.1.0rc1
 #      and run the tests against it.
 #   2. With the owner's go, tag main as v0.1.0 and push the tag.
 #
@@ -91,7 +94,7 @@ jobs:
           import os, importlib.metadata, bam_py
           assert "site-packages" in bam_py.__file__, bam_py.__file__
           expected = os.environ["EXPECTED"]
-          assert bam_py.__version__ == expected == importlib.metadata.version("bam.py"), (bam_py.__version__, expected)
+          assert bam_py.__version__ == expected == importlib.metadata.version("bam-protocol"), (bam_py.__version__, expected)
           print(bam_py.__file__, bam_py.__version__)
           PY
           /tmp/wheel-test/bin/python ../tools/run_tests.py

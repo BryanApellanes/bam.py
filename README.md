@@ -11,7 +11,12 @@ Bodies are not encrypted by this library. Use HTTPS.
 
 ## Install
 
-Not on PyPI yet (bam.py#10). From a checkout:
+Not on PyPI yet (bam.py#10). Once it is, it installs as `bam-protocol`:
+
+    pip install bam-protocol
+
+The name `bam.py` is too close to an existing PyPI project, so the distribution is `bam-protocol`; the
+repository stays bam.py. Until the release, install from a checkout:
 
     pip install .
 
