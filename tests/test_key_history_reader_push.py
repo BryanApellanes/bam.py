@@ -446,6 +446,36 @@ class Renewing(unittest.TestCase):
         self.assertIn("clock moved back", back.message)
         self.assertEqual(len(http.seen), 2, "a chain confirmed after now is not fresh, so the repository was asked")
 
+    def test_hold_an_older_chain_served_after_the_clock_moved_back(self):
+        # bam.protocol#280 through _unconfirmed: a lagging repository serves an older chain after the clock moved back.
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7)))
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source.lookup(ACCOUNT_ID, 9)
+        clock.advance(-48 * 3600)
+        behind = source.lookup(ACCOUNT_ID, 9)
+        self.assertIsInstance(behind, AccountChainLookup.Unavailable, behind)
+        self.assertIn("maximum_stale_for", behind.message)
+        self.assertIn("clock moved back", behind.message)
+        self.assertEqual(len(http.seen), 2)
+
+    def test_hold_a_seq_past_head_when_the_clock_moved_back_during_the_fetch(self):
+        # bam.protocol#280 through _past_head: the chain was confirmed at a time the clock has since gone back from.
+        clock = ManualClock()
+
+        def route(url, headers):
+            clock.advance(-48 * 3600)
+            return json_reply(document_at(9))
+
+        http = RoutedHttp(route)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source.lookup(ACCOUNT_ID, 9)
+        clock.advance(1)
+        past_head = source.lookup(ACCOUNT_ID, 10)
+        self.assertIsInstance(past_head, AccountChainLookup.Unavailable, past_head)
+        self.assertIn("clock moved back", past_head.message)
+        self.assertEqual(len(http.seen), 1, "the replay answered without asking")
+
 class TheHomeDomain(unittest.TestCase):
     def test_never_send_the_home_domain_the_repositorys_etag(self):
         up = [True]
