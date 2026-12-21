@@ -8,9 +8,12 @@ from bam_py import (
     AccountKeyChainVerifier,
     AccountKeyPushResult,
     AccountKeyVerification,
+    RemoveDeviceOperation,
+    SettleOperation,
+    account_key_envelope_hash,
 )
-from chain_fixture import b64
-from passkey_fixture import PUSH, policy_of
+from chain_fixture import VectorKey, b64
+from passkey_fixture import PASSKEYS, POLICY, PUSH, PasskeyChain, RecoveryPasskey, policy_of
 
 PAIRS = 25
 REFUSED_CHAINS = 4
@@ -102,6 +105,26 @@ class TheJudge(unittest.TestCase):
         for broken in (pushed[1:], pushed[:2] + [b"x"]):
             with self.assertRaises(ValueError):
                 self.judge.judge(broken, pushed)
+
+    def test_settles_only_on_a_settle_naming_the_fork_seq_itself(self):
+        # The held entry's hash under another fork seq doesn't settle this fork (C#: settle.ForkSeq == forkSeq).
+        passkey = RecoveryPasskey()
+        device_q = VectorKey("account passkey device q", PASSKEYS)
+        device_w = VectorKey("account passkey device w", PASSKEYS)
+        judge = AccountKeyChainPush(AccountKeyChainVerifier("dev", relying_parties=POLICY))
+
+        def retire(key):
+            return RemoveDeviceOperation(key.fingerprint, "retired", None)
+
+        held = PasskeyChain().by_passkey(passkey, retire(device_w))
+        held_at_fork = account_key_envelope_hash(held.envelopes[4])
+        for named, verdict in ((5, "Fork"), (4, "Settled")):
+            with self.subTest(fork_seq_named=named):
+                pushed = PasskeyChain().by_passkey(passkey, retire(device_q)).by_passkey(passkey, retire(device_w))
+                pushed.by_passkey(passkey, SettleOperation(named, held_at_fork))
+                result = judge.judge(held.envelopes, pushed.envelopes)
+                self.assertEqual(type(result).__name__, verdict)
+                self.assertEqual(result.fork_seq, 4)
 
     def test_needs_a_verifier(self):
         with self.assertRaises(TypeError):
