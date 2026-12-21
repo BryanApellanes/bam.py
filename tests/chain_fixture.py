@@ -73,6 +73,19 @@ def dev_level():
     return RepositoryLevel("dev", REPOSITORY, ())
 
 
+HOME = "https://dev.whoiam.example/"
+
+
+def home_level():
+    """The home domain the tests give a source: the account server's copy, at the dev level."""
+    return RepositoryLevel("dev", HOME, ())
+
+
+def to_home(url):
+    """Whether a request went to the home domain rather than the repository."""
+    return url.startswith(HOME)
+
+
 class VectorKey:
     """A vector test key: its private scalar is public test data."""
 
@@ -185,6 +198,23 @@ class ScriptedHttp:
         reply = reply.fresh() if isinstance(reply, FakeReply) else reply
         if reply is None:
             raise ConnectionRefusedError("The repository is unreachable.")
+        return reply
+
+
+class RoutedHttp:
+    """Answers each request from route(url, headers), and records what was asked. A reply of None fails as an
+    unreachable host does."""
+
+    def __init__(self, route):
+        self._route = route
+        self.seen = []
+
+    def open(self, url, headers, timeout):
+        self.seen.append((url, dict(headers)))
+        reply = self._route(url, headers)
+        reply = reply.fresh() if isinstance(reply, FakeReply) else reply
+        if reply is None:
+            raise ConnectionRefusedError("The host is unreachable.")
         return reply
 
 
