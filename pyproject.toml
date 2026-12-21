@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bam.py"
+name = "bam-protocol"
 dynamic = ["version"]
 description = "Python client for Bam services: actor authentication and signed requests."
 readme = "README.md"
@@ -12,7 +12,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Bryan Apellanes" }]
 requires-python = ">=3.10"
 dependencies = ["cryptography>=42"]
-keywords = ["bam", "authentication", "request signing", "ed25519", "key history", "account key chain"]
+keywords = ["bam", "bam.py", "bam.protocol", "authentication", "request signing", "ed25519", "key history", "account key chain"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
