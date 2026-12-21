@@ -34,9 +34,12 @@ from chain_fixture import (
     json_reply,
     other_account_document,
     status_reply,
+    watching_joins,
 )
 
 MINUTES = 60
+REFETCH_AFTER = HttpAccountChainSourceOptions().refetch_after
+NOT_FOUND_FOR = HttpAccountChainSourceOptions().not_found_for
 
 
 def source(http, clock=None, options=None):
@@ -65,9 +68,11 @@ class TheCache(unittest.TestCase):
         self.assertNotIn("If-None-Match", http.seen[0][1])
 
     def test_fetches_when_the_cached_chain_does_not_reach_the_seq(self):
+        clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
-        reader = source(http)
+        reader = source(http, clock)
         self.assertTrue(found(reader.lookup(ACCOUNT_ID, 0), 7))
+        clock.advance(REFETCH_AFTER)
         self.assertEqual(len(reader.find(ACCOUNT_ID, 9).envelopes), 10)
         self.assertEqual(len(http.seen), 2)
 
@@ -108,7 +113,8 @@ class TheCache(unittest.TestCase):
         self.assertIsInstance(forked, AccountChainLookup.Refused)
         self.assertEqual(forked.code, "Rewound")
         self.assertTrue(found(source(ScriptedHttp(json_reply(forked_document())), clock).lookup(ACCOUNT_ID), 7))
-        # The cached head 9 is still there: with the repository gone, it answers.
+        # The cached head 9 is still there: with the repository gone, it answers once the refusal is no longer replayed.
+        clock.advance(REFETCH_AFTER)
         self.assertTrue(found(reader.lookup(ACCOUNT_ID), 9, True))
 
     def test_returns_not_found_but_keeps_the_cached_head_on_404(self):
@@ -118,7 +124,9 @@ class TheCache(unittest.TestCase):
         reader.lookup(ACCOUNT_ID)
         clock.advance(6 * MINUTES)
         missing = reader.lookup(ACCOUNT_ID)
+        clock.advance(NOT_FOUND_FOR)
         forked = reader.lookup(ACCOUNT_ID)
+        clock.advance(REFETCH_AFTER)
         older = reader.lookup(ACCOUNT_ID)
         self.assertIsInstance(missing, AccountChainLookup.NotFound)
         self.assertEqual(getattr(forked, "code", None), "Rewound")
@@ -128,52 +136,216 @@ class TheCache(unittest.TestCase):
         self.assertIsInstance(source(ScriptedHttp(status_reply(304))).lookup(ACCOUNT_ID), AccountChainLookup.Unavailable)
 
 
-class OverlappingLookups(unittest.TestCase):
-    def seeded(self):
+class SharedFetches(unittest.TestCase):
+    """Lookups for one account share one request while it is in flight (bam.py#12, mirroring bam.protocol#260)."""
+
+    def seeded(self, etag=None):
         clock = ManualClock()
         http = GatedHttp()
         reader = source(http, clock)
         seed = Background(lambda: reader.lookup(ACCOUNT_ID))
         http.wait_for_request()
-        http.answer(0, json_reply(document_at(7), '"h7"'))
+        http.answer(0, json_reply(document_at(7), etag))
         self.assertTrue(found(seed.get(), 7))
         clock.advance(6 * MINUTES)
         return http, reader
 
-    def test_keep_the_cached_head_when_they_answer_out_of_order(self):
-        http, reader = self.seeded()
-        slow200 = Background(lambda: reader.lookup(ACCOUNT_ID))
-        http.wait_for_request()
-        slow304 = Background(lambda: reader.lookup(ACCOUNT_ID))
-        http.wait_for_request()
-        fast = Background(lambda: reader.lookup(ACCOUNT_ID, 9))
-        http.wait_for_request()
-        http.answer(3, json_reply(document_at(9), '"h9"'))
-        newer = fast.get()
-        http.answer(1, json_reply(document_at(7), '"h7"'))
-        http.answer(2, status_reply(304))
-        older200, older304 = slow200.get(), slow304.get()
+    def test_share_one_request_between_concurrent_lookups(self):
+        with watching_joins() as joins:
+            http, reader = self.seeded('"h7"')
+            first = Background(lambda: reader.lookup(ACCOUNT_ID))
+            http.wait_for_request()
+            second = Background(lambda: reader.lookup(ACCOUNT_ID))
+            third = Background(lambda: reader.lookup(ACCOUNT_ID, 9))
+            joins.wait_for_join(2)
+            http.answer(1, json_reply(document_at(9), '"h9"'))
+            asked, joined, joined_for_9 = first.get(), second.get(), third.get()
         afterwards = reader.lookup(ACCOUNT_ID)
-        self.assertTrue(found(newer, 9, False), newer)
-        self.assertTrue(found(older200, 9), older200)
-        self.assertTrue(found(older304, 9), older304)
+        self.assertTrue(found(asked, 9, False), asked)
+        self.assertTrue(found(joined, 9), joined)
+        self.assertTrue(found(joined_for_9, 9), joined_for_9)
         self.assertTrue(found(afterwards, 9, True), afterwards)
+        self.assertEqual(http.arrived, 2)
 
-    def test_fall_back_to_the_chain_cached_now_not_the_one_the_lookup_started_with(self):
-        http, reader = self.seeded()
-        failing500 = Background(lambda: reader.lookup(ACCOUNT_ID))
-        http.wait_for_request()
-        failing_reset = Background(lambda: reader.lookup(ACCOUNT_ID))
-        http.wait_for_request()
-        newer = Background(lambda: reader.lookup(ACCOUNT_ID, 9))
-        http.wait_for_request()
-        http.answer(3, json_reply(document_at(9)))
-        stored = newer.get()
-        http.answer(1, status_reply(500))
-        http.answer(2, FakeReply(200, stream=BrokenBody(False)))
-        self.assertTrue(found(stored, 9), stored)
-        self.assertTrue(found(failing500.get(), 9, True))
-        self.assertTrue(found(failing_reset.get(), 9, True))
+    def test_fall_back_per_caller_when_a_shared_fetch_fails(self):
+        with watching_joins() as joins:
+            http, reader = self.seeded()
+            reaching = Background(lambda: reader.lookup(ACCOUNT_ID, 7))
+            http.wait_for_request()
+            beyond = Background(lambda: reader.lookup(ACCOUNT_ID, 9))
+            joins.wait_for_join(1)
+            http.answer(1, status_reply(500))
+            reached, past = reaching.get(), beyond.get()
+        replayed = reader.lookup(ACCOUNT_ID, 9)
+        self.assertTrue(found(reached, 7, True), reached)
+        self.assertIsInstance(past, AccountChainLookup.Unavailable)
+        self.assertIsInstance(replayed, AccountChainLookup.Unavailable)
+        self.assertEqual(http.arrived, 2)
+
+    def test_pass_an_unexpected_exception_to_every_waiter_and_ask_again_after(self):
+        with watching_joins() as joins:
+            http = GatedHttp()
+            reader = source(http)
+            first = Background(lambda: reader.lookup(ACCOUNT_ID))
+            http.wait_for_request()
+            second = Background(lambda: reader.lookup(ACCOUNT_ID))
+            joins.wait_for_join(1)
+            http.answer(0, RuntimeError("the layer broke"))
+            with self.assertRaises(RuntimeError):
+                first.get()
+            with self.assertRaises(RuntimeError):
+                second.get()
+            third = Background(lambda: reader.lookup(ACCOUNT_ID))
+            http.wait_for_request()
+            http.answer(1, json_reply(document_at(9)))
+            # The slot was cleared and nothing remembered, so the next lookup asks.
+            self.assertTrue(found(third.get(), 9, False))
+        self.assertEqual(http.arrived, 2)
+
+    def test_hand_an_interrupt_to_the_waiters_as_a_runtime_error(self):
+        with watching_joins() as joins:
+            http = GatedHttp()
+            reader = source(http)
+            first = Background(lambda: reader.lookup(ACCOUNT_ID))
+            http.wait_for_request()
+            second = Background(lambda: reader.lookup(ACCOUNT_ID))
+            joins.wait_for_join(1)
+            http.answer(0, KeyboardInterrupt())
+            with self.assertRaises(KeyboardInterrupt):
+                first.get()
+            with self.assertRaises(RuntimeError):
+                second.get()
+
+
+class RememberedAnswers(unittest.TestCase):
+    """After the repository answers, the reader answers that account again without asking for a while (bam.py#12)."""
+
+    def test_answer_a_seq_past_the_head_from_the_cache_until_refetch_after(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(7)))
+        reader = source(http, clock)
+        reader.lookup(ACCOUNT_ID)
+        within = []
+        for _ in range(50):
+            within.append(reader.lookup(ACCOUNT_ID, 9))
+            clock.advance(0.25)
+        requests_within = len(http.seen)
+        clock.advance(3)
+        for _ in range(50):
+            reader.lookup(ACCOUNT_ID, 9)
+        self.assertTrue(all(found(lookup, 7, True) for lookup in within))
+        self.assertEqual(requests_within, 1)
+        self.assertEqual(len(http.seen), 2)
+
+    def test_never_replay_a_chain_that_reaches_the_seq_past_cache_for(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
+        reader = source(http, clock, HttpAccountChainSourceOptions(cache_for=5))
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(10)
+        later = reader.lookup(ACCOUNT_ID, 4)
+        uncached_http = ScriptedHttp(json_reply(document_at(9)))
+        uncached = source(uncached_http, clock, HttpAccountChainSourceOptions(cache_for=0))
+        uncached.lookup(ACCOUNT_ID)
+        uncached.lookup(ACCOUNT_ID)
+        self.assertTrue(found(later, 9, False), later)
+        self.assertEqual(len(http.seen), 2)
+        self.assertEqual(len(uncached_http.seen), 2)
+
+    def test_end_the_replay_when_the_clock_steps_back(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(7)))
+        reader = source(http, clock)
+        reader.lookup(ACCOUNT_ID)
+        reader.lookup(ACCOUNT_ID, 9)
+        before_step = len(http.seen)
+        clock.advance(-1)
+        reader.lookup(ACCOUNT_ID, 9)
+        self.assertEqual(before_step, 1)
+        self.assertEqual(len(http.seen), 2)
+
+    def test_replay_a_refusal_until_refetch_after(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(other_account_document()), json_reply(document_at(9)))
+        reader = source(http, clock)
+        first = reader.lookup(ACCOUNT_ID)
+        replayed = reader.lookup(ACCOUNT_ID)
+        requests_within = len(http.seen)
+        clock.advance(REFETCH_AFTER)
+        later = reader.lookup(ACCOUNT_ID)
+        self.assertEqual(getattr(first, "code", None), "WrongAccount")
+        self.assertEqual(getattr(replayed, "code", None), "WrongAccount")
+        self.assertEqual(requests_within, 1)
+        self.assertTrue(found(later, 9, False), later)
+        self.assertEqual(len(http.seen), 2)
+
+    def test_replay_an_unavailable_answer_with_the_cached_chain_only_when_it_reaches_the_seq(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9)), None)
+        reader = source(http, clock)
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        asked = reader.lookup(ACCOUNT_ID, 9)
+        replayed = reader.lookup(ACCOUNT_ID, 9)
+        beyond = reader.lookup(ACCOUNT_ID, 10)
+        self.assertTrue(found(asked, 9, True), asked)
+        self.assertTrue(found(replayed, 9, True), replayed)
+        self.assertIsInstance(beyond, AccountChainLookup.Unavailable)
+        self.assertEqual(len(http.seen), 2)
+
+    def test_ask_every_time_when_the_intervals_are_zero(self):
+        clock = ManualClock()
+        chains = ScriptedHttp(json_reply(document_at(7)))
+        no_replay = source(chains, clock, HttpAccountChainSourceOptions(refetch_after=0))
+        no_replay.lookup(ACCOUNT_ID)
+        for _ in range(3):
+            no_replay.lookup(ACCOUNT_ID, 9)
+        missing = ScriptedHttp(status_reply(404))
+        no_negative = source(missing, clock, HttpAccountChainSourceOptions(not_found_for=0))
+        for _ in range(3):
+            no_negative.lookup(ACCOUNT_ID)
+        self.assertEqual(len(chains.seen), 4)
+        self.assertEqual(len(missing.seen), 3)
+
+    def test_remember_a_404_for_not_found_for(self):
+        clock = ManualClock()
+        http = ScriptedHttp(status_reply(404), json_reply(document_at(9)))
+        reader = source(http, clock)
+        all_missing = True
+        for _ in range(50):
+            all_missing &= isinstance(reader.lookup(ACCOUNT_ID), AccountChainLookup.NotFound)
+            clock.advance(1)
+        requests_within = len(http.seen)
+        clock.advance(10)
+        created = reader.lookup(ACCOUNT_ID)
+        self.assertTrue(all_missing)
+        self.assertEqual(requests_within, 1)
+        self.assertTrue(found(created, 9, False), created)
+        self.assertEqual(len(http.seen), 2)
+
+    def test_keep_the_remembered_answers_bounded(self):
+        clock = ManualClock()
+        http = ScriptedHttp(status_reply(404))
+        reader = source(http, clock, HttpAccountChainSourceOptions(maximum_cached_accounts=2))
+        accounts = ["a" * 64, "b" * 64, "c" * 64]
+        for account in accounts:
+            reader.lookup(account)
+        after_three = len(http.seen)
+        reader.lookup(accounts[2])
+        after_newest = len(http.seen)
+        reader.lookup(accounts[0])
+        self.assertEqual(after_three, 3)
+        self.assertEqual(after_newest, 3)
+        self.assertEqual(len(http.seen), 4)
+
+    def test_drop_answers_too_old_to_replay(self):
+        clock = ManualClock()
+        http = ScriptedHttp(status_reply(404))
+        reader = source(http, clock)
+        reader.lookup("a" * 64)
+        clock.advance(NOT_FOUND_FOR)
+        reader.lookup("b" * 64)
+        self.assertEqual(list(reader._asked), ["b" * 64])
 
 
 class Offline(unittest.TestCase):
@@ -283,10 +455,14 @@ class Limits(unittest.TestCase):
         for bad in (options(cache_for=-1), options(fetch_timeout=0), options(fetch_timeout=7200), options(maximum_cached_bytes=0),
                     options(maximum_document_bytes=1000, maximum_cached_bytes=749), options(maximum_entries=0),
                     options(maximum_cached_accounts=0), options(maximum_document_bytes=0), options(fetch_timeout=float("nan")),
-                    options(maximum_entries=True)):
+                    options(maximum_entries=True), options(refetch_after=-1), options(refetch_after=3601),
+                    options(not_found_for=-1), options(not_found_for=3601), options(refetch_after=float("nan")),
+                    options(not_found_for=True)):
             with self.subTest(bad):
                 self.assertIsNotNone(bad.problem())
         self.assertIsNone(options(maximum_document_bytes=1000, maximum_cached_bytes=750, fetch_timeout=3600).problem())
+        self.assertIsNone(options(refetch_after=0, not_found_for=0).problem())
+        self.assertIsNone(options(refetch_after=3600, not_found_for=3600).problem())
         self.assertIsNone(options().problem())
         with self.assertRaises(ValueError):
             HttpAccountChainSource(RepositoryLevel("dev", "http://keys.example/", ()))

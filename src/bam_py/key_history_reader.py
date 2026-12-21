@@ -14,6 +14,7 @@ import ssl
 import socket
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Callable, Optional, Protocol, Union
 from urllib.parse import urlsplit
@@ -84,6 +85,17 @@ class HttpAccountChainSourceOptions:
       ``maximum_document_bytes``, the most envelope bytes a document can carry, so every chain accepted can be cached.
     - ``fetch_timeout``: how long one fetch may take, from sending the request to the last byte of the body. At most
       an hour.
+    - ``refetch_after``: how long after asking the repository about an account the source answers again without asking,
+      when the cached chain doesn't settle the lookup on its own: a lookup for a seq past the head the repository just
+      served gets that head, and one after an error or a refused document gets the same answer. After a chain answer, a
+      cached chain that reaches the seq is never replayed past ``cache_for``. After an error, a cached chain that reaches
+      the seq is served for up to this long without asking, even past ``cache_for``, so a repository error can delay
+      seeing a removal by up to this long. It keeps a caller who names a seq past the head from forcing one fetch per
+      lookup (bam.protocol#260); a new entry is seen within this long of being published. At most an hour; zero turns it
+      off.
+    - ``not_found_for``: how long after a 404 the source answers not found for that account without asking again, so
+      unknown account ids can't force one fetch per lookup; an account created meanwhile is found within this long. At
+      most an hour; zero turns it off.
     """
 
     cache_for: float = 300.0
@@ -92,8 +104,11 @@ class HttpAccountChainSourceOptions:
     maximum_cached_accounts: int = 10_000
     maximum_cached_bytes: int = 64 * 1024 * 1024
     fetch_timeout: float = 10.0
+    refetch_after: float = 15.0
+    not_found_for: float = 60.0
 
     MAXIMUM_FETCH_TIMEOUT = 3600.0
+    MAXIMUM_REPLAY_INTERVAL = 3600.0
 
     @property
     def smallest_cached_bytes(self) -> int:
@@ -115,6 +130,10 @@ class HttpAccountChainSourceOptions:
                     "the source accepts can be cached.")
         if not _is_number(self.fetch_timeout) or not 0 < self.fetch_timeout <= self.MAXIMUM_FETCH_TIMEOUT:
             return "fetch_timeout must be positive and at most an hour."
+        if not _is_number(self.refetch_after) or not 0 <= self.refetch_after <= self.MAXIMUM_REPLAY_INTERVAL:
+            return "refetch_after must not be negative and at most an hour."
+        if not _is_number(self.not_found_for) or not 0 <= self.not_found_for <= self.MAXIMUM_REPLAY_INTERVAL:
+            return "not_found_for must not be negative and at most an hour."
         return None
 
 
@@ -310,6 +329,23 @@ class _CachedChain:
     size: int
 
 
+@dataclass(frozen=True)
+class _Asked:
+    """When the repository was last asked about an account, and its answer when that wasn't a chain."""
+
+    at: float
+    miss: Optional["AccountChainLookupResult"]
+
+
+class _SharedFetch:
+    """The one fetch the lookups for an account share: the lookup that started it runs it, the others wait for it."""
+
+    def __init__(self):
+        self.done = threading.Event()
+        self.outcome: Optional["AccountChainLookupResult"] = None
+        self.error: Optional[BaseException] = None
+
+
 class _FetchTimeout(Exception):
     pass
 
@@ -321,6 +357,12 @@ class HttpAccountChainSource:
     ``cache_for``; otherwise it asks the repository with the cached ETag. When the repository can't be reached, times
     out, breaks off or answers with another status (redirects included), the chain cached now is used if it reaches n,
     and otherwise the answer is Unavailable.
+
+    A caller can't make the source ask the repository once per lookup (bam.protocol#260). Lookups for one account share
+    one request while it is in flight: the lookup that starts it runs it, and the others wait for its answer. After the
+    repository answers, the source answers that account again without asking for ``refetch_after``, even for a seq past
+    the head it was just served, and for ``not_found_for`` after a 404. These bounds are per account: a host that exposes
+    lookups to anonymous callers still rate-limits them, since every new account id costs one fetch.
 
     The cached chain is also the anchor against rewinding: a 404 keeps it, a shorter chain is answered with it, and a
     chain that differs from it is refused as Rewound. The anchor lasts only as long as the cache entry.
@@ -345,6 +387,8 @@ class HttpAccountChainSource:
         self._lock = threading.Lock()
         self._cache: dict = {}
         self._cached_bytes = 0
+        self._in_flight: dict = {}
+        self._asked: "OrderedDict[str, _Asked]" = OrderedDict()
 
     def find(self, account_id: str, minimum_head_seq: int = 0) -> Optional[AccountKeyChain]:
         """The verified chain, or None for every lookup that didn't find one. The chain may fall short of
@@ -353,16 +397,64 @@ class HttpAccountChainSource:
         return lookup.chain if isinstance(lookup, AccountChainLookup.Found) else None
 
     def lookup(self, account_id: str, minimum_head_seq: int = 0) -> AccountChainLookupResult:
-        """Looks an account's chain up, saying why when there is no chain to use.
+        """Looks an account's chain up, saying why when there is no chain to use. A Found chain may still fall short of
+        minimum_head_seq when the repository's head is behind it.
 
         Raises ValueError when the account id isn't 64 lowercase hex digits. Never raises for what the repository
-        sends, or for a network failure."""
+        sends, or for a network failure. An unexpected exception from the ``http`` layer reaches every lookup sharing
+        that fetch."""
         address = self.level.document_uri(account_id)
-        now = self._clock()
-        cached = self._cached(account_id)
-        if cached is not None and cached.state.head_seq >= minimum_head_seq and now - cached.fetched_at < self._options.cache_for:
-            return AccountChainLookup.Found(cached.chain, cached.state, True)
+        with self._lock:
+            now = self._clock()
+            cached = self._cache.get(account_id)
+            if cached is not None and cached.state.head_seq >= minimum_head_seq and now - cached.fetched_at < self._options.cache_for:
+                return AccountChainLookup.Found(cached.chain, cached.state, True)
+            shared = self._in_flight.get(account_id)
+            started = shared is None
+            if started:
+                replayed = self._replay(account_id, cached, minimum_head_seq, now)
+                if replayed is not None:
+                    return replayed
+                shared = _SharedFetch()
+                self._in_flight[account_id] = shared
 
+        if started:
+            self._fetch_into(account_id, address, cached, shared)
+        else:
+            shared.done.wait()  # the fetch ends within fetch_timeout when the http layer keeps to the timeout it's given
+        if shared.error is not None:
+            if isinstance(shared.error, Exception):
+                raise shared.error
+            raise RuntimeError("The shared fetch was interrupted.") from shared.error
+        outcome = shared.outcome
+        if isinstance(outcome, AccountChainLookup.Unavailable):
+            return self._fallback(account_id, minimum_head_seq, outcome.message)
+        return outcome
+
+    def _fetch_into(self, account_id: str, address: str, cached: Optional[_CachedChain], shared: _SharedFetch) -> None:
+        """Runs the one fetch the lookups for an account share, then, under the lock, remembers its answer and clears the
+        in-flight slot in one step, so a lookup that arrives afterwards replays the answer instead of fetching again. An
+        exception clears the slot without remembering anything and reaches every waiting lookup; the lookup that ran
+        the fetch re-raises it as it is."""
+        try:
+            outcome = self._fetch(account_id, address, cached)
+        except BaseException as error:
+            with self._lock:
+                self._in_flight.pop(account_id, None)
+            shared.error = error
+            shared.done.set()
+            raise
+        with self._lock:
+            miss = None if isinstance(outcome, AccountChainLookup.Found) else outcome
+            self._remember(account_id, _Asked(self._clock(), miss))
+            self._in_flight.pop(account_id, None)
+        shared.outcome = outcome
+        shared.done.set()
+
+    def _fetch(self, account_id: str, address: str, cached: Optional[_CachedChain]) -> AccountChainLookupResult:
+        """Asks the repository once. When it can't answer the result is Unavailable whatever is cached; each lookup
+        then falls back for the seq it asked for."""
+        now = self._clock()
         headers = {"Accept": "application/json"}
         if cached is not None and cached.etag is not None:
             headers["If-None-Match"] = cached.etag
@@ -382,11 +474,10 @@ class HttpAccountChainSource:
             finally:
                 reply.close()
         except (_FetchTimeout, TimeoutError):
-            return self._fallback(account_id, minimum_head_seq, "The repository at %s didn't answer within %s seconds."
-                                  % (self.level.base_uri, self._options.fetch_timeout))
+            return AccountChainLookup.Unavailable("The repository at %s didn't answer within %s seconds."
+                                                  % (self.level.base_uri, self._options.fetch_timeout))
         except (OSError, http.client.HTTPException) as error:
-            return self._fallback(account_id, minimum_head_seq, "The repository at %s couldn't be reached: %s"
-                                  % (self.level.base_uri, error))
+            return AccountChainLookup.Unavailable("The repository at %s couldn't be reached: %s" % (self.level.base_uri, error))
 
         if status == 304 and cached is not None:
             return self._settle(account_id, AccountChainLookup.Found(cached.chain, cached.state, True), cached.etag, now)
@@ -394,9 +485,48 @@ class HttpAccountChainSource:
             # The cached chain stays as the rewind anchor: an honest repository keeps every chain it accepted.
             return AccountChainLookup.NotFound()
         if status != 200 or body is None:
-            return self._fallback(account_id, minimum_head_seq, "The repository answered %s for %s." % (status, address))
+            return AccountChainLookup.Unavailable("The repository answered %s for %s." % (status, address))
         checked = self._check(account_id, body)
         return self._settle(account_id, checked, etag, now) if isinstance(checked, AccountChainLookup.Found) else checked
+
+    def _replay(self, account_id: str, cached: Optional[_CachedChain], minimum_head_seq: int,
+                now: float) -> Optional[AccountChainLookupResult]:
+        """Answers without asking when the repository was asked about this account within the last ``refetch_after``
+        (``not_found_for`` after a 404). After a chain, only a lookup for a seq past the cached head is replayed, with
+        the cached chain (which has no entry at that seq, so nothing verifies against it). A cached chain that reaches the
+        seq only gets here once it is older than ``cache_for``, and then the lookup asks, so the replay never stretches
+        ``cache_for`` (bam.protocol#261). After a refusal the same refusal is replayed, and after an error the cached chain
+        is used when it reaches the seq, as _fallback would. A clock that stepped back ends the replay. None means ask.
+        Called under the lock."""
+        asked = self._asked.get(account_id)
+        if asked is None:
+            return None
+        age = now - asked.at
+        interval = self._options.not_found_for if isinstance(asked.miss, AccountChainLookup.NotFound) else self._options.refetch_after
+        if age < 0 or age >= interval:
+            return None
+        if asked.miss is None:
+            if cached is not None and cached.state.head_seq < minimum_head_seq:
+                return AccountChainLookup.Found(cached.chain, cached.state, True)
+            return None
+        if isinstance(asked.miss, AccountChainLookup.Unavailable):
+            return self._usable(cached, minimum_head_seq, asked.miss.message)
+        return asked.miss
+
+    def _remember(self, account_id: str, asked: _Asked) -> None:
+        """Remembers when the repository was last asked about an account and what it said, dropping answers too old to
+        replay and then the oldest until fewer than ``maximum_cached_accounts`` remain, so unknown account ids can't grow
+        it without bound. Called under the lock."""
+        self._asked.pop(account_id, None)
+        longest = max(self._options.not_found_for, self._options.refetch_after)
+        if longest <= 0:
+            return
+        while self._asked:
+            oldest = next(iter(self._asked.values()))
+            if asked.at - oldest.at < longest and len(self._asked) < self._options.maximum_cached_accounts:
+                break
+            self._asked.popitem(last=False)
+        self._asked[account_id] = asked
 
     def _check(self, account_id: str, body: bytes) -> AccountChainLookupResult:
         try:
@@ -422,8 +552,9 @@ class HttpAccountChainSource:
         return AccountChainLookup.Found(chain, state, False)
 
     def _settle(self, account_id: str, found: AccountChainLookup.Found, etag: Optional[str], now: float) -> AccountChainLookupResult:
-        """Decides what a verified chain does to the cache, against the entry cached now rather than the one the lookup
-        started with, so overlapping lookups can't rewind it."""
+        """Decides what a verified chain does to the cache, against the entry cached now rather than the one the fetch
+        started with. Fetches for one account don't overlap (they share one request), so this is defence in depth: a
+        later change that lets them overlap still can't rewind the cache."""
         with self._lock:
             current = self._cache.get(account_id)
             if current is None or found.state.hash_at(current.state.head_seq) == current.state.head_hash:
@@ -435,10 +566,16 @@ class HttpAccountChainSource:
                                               "verified at seq %d." % current.state.head_seq)
 
     def _fallback(self, account_id: str, minimum_head_seq: int, message: str) -> AccountChainLookupResult:
-        """Answers from the chain cached now, which an overlapping lookup may have extended, when it reaches the seq."""
-        current = self._cached(account_id)
-        if current is not None and current.state.head_seq >= minimum_head_seq:
-            return AccountChainLookup.Found(current.chain, current.state, True)
+        """Answers a lookup the repository couldn't, from the chain cached now when it reaches the seq asked for. Reading
+        the cache now rather than when the fetch started is defence in depth, as in _settle."""
+        return self._usable(self._cached(account_id), minimum_head_seq, message)
+
+    @staticmethod
+    def _usable(cached: Optional[_CachedChain], minimum_head_seq: int, message: str) -> AccountChainLookupResult:
+        """A cached chain standing in for a repository that couldn't answer: used when it reaches the seq, otherwise the
+        lookup is Unavailable with ``message`` saying why."""
+        if cached is not None and cached.state.head_seq >= minimum_head_seq:
+            return AccountChainLookup.Found(cached.chain, cached.state, True)
         return AccountChainLookup.Unavailable(message)
 
     def _cached(self, account_id: str) -> Optional[_CachedChain]:

@@ -194,9 +194,15 @@ What a lookup does:
 4. When the repository can't be reached, times out or answers with any other status, it uses the
    cached chain if that reaches `minimum_head_seq`. Otherwise the answer is `Unavailable`. Read that
    as unverified, never as valid.
+5. Lookups for one account share one request while it is in flight. After the repository answers,
+   the reader answers that account again without asking for `refetch_after` (15 seconds), even for
+   a seq past the head it was just served, and for `not_found_for` (1 minute) after a 404. So a
+   caller can't force one fetch per lookup by naming a seq past the head or an unknown account.
+   These bounds are per account: a host that runs lookups for anonymous callers still rate-limits
+   them, since every new account id costs one fetch.
 
-The cache is bounded by `maximum_cached_accounts` and `maximum_cached_bytes` (see
-`HttpAccountChainSourceOptions`), and is lost on restart. Pass `clock=` to move time in tests, and
+The cache is bounded by `maximum_cached_accounts` and `maximum_cached_bytes`, and the remembered
+answers by `maximum_cached_accounts` (see `HttpAccountChainSourceOptions`); both are lost on restart. Pass `clock=` to move time in tests, and
 `http=` to replace the HTTP layer (`StdlibChainHttp` by default).
 
 To try it against a local stand-in, serve a vector document from a folder:
