@@ -3,6 +3,7 @@
 ride with it: a lagging repository costs one request per interval (bam.protocol#266), the home domain is never sent the
 repository's ETag (bam.protocol#267), and a home document that doesn't read counts as the home domain being down
 (bam.protocol#268)."""
+import dataclasses
 import hashlib
 import logging
 import threading
@@ -269,6 +270,73 @@ class Judging(unittest.TestCase):
         self.assertTrue(_refused(judged[0], "Rewound"), judged)
 
 
+class RefusingVerifier:
+    """A verifier that refuses every chain at genesis, as no real verifier can after a policy change."""
+
+    def verify(self, chain):
+        return AccountKeyVerification.Refused("BadSignature", 0, "genesis no longer verifies")
+
+
+class Undecided(unittest.TestCase):
+    """The paths a real verifier and a single-request fetch can't reach today, held to their contract (bam.py#28 review)."""
+
+    def test_verify_the_fetched_chain_alone_when_nothing_of_the_cached_one_verifies(self):
+        warnings = Warnings()
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9), '"a"'), status_reply(304), None)
+        source = HttpAccountChainSource(dev_level(), None, http, clock, logger=warnings.logger)
+        source.lookup(ACCOUNT_ID)
+        source._verifier = RefusingVerifier()
+        clock.advance(6 * MINUTES)
+        revalidated = source.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        offline = source.lookup(ACCOUNT_ID)
+        self.assertTrue(_refused(revalidated, "Unverified"), revalidated)
+        self.assertEqual(len(warnings.messages), 1, warnings.messages)
+        self.assertIn("no part of it does", warnings.messages[0])
+        self.assertIsInstance(offline, AccountChainLookup.Unavailable, "the dropped chain is no longer cached")
+
+    def test_answer_unavailable_and_keep_the_cache_when_the_judge_raises(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
+        source = HttpAccountChainSource(dev_level(), None, http, clock)
+        source.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+
+        class Raising:
+            def judge(self, accepted, pushed):
+                raise ValueError("The accepted chain doesn't verify.")
+
+        source._push = Raising()
+        lookup = source.lookup(ACCOUNT_ID, 9)
+        self.assertIsInstance(lookup, AccountChainLookup.Unavailable, lookup)
+        self.assertIn("verified and then didn't", lookup.message)
+        self.assertEqual(source._cache[ACCOUNT_ID].state.head_seq, 7, "the cached chain is left as it was")
+
+    def test_give_up_after_four_tries_when_the_cached_chain_keeps_changing(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
+        source = HttpAccountChainSource(dev_level(), None, http, clock)
+        source.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        inner = source._push
+        calls = []
+
+        class Changing:
+            def judge(self, accepted, pushed):
+                calls.append(1)
+                # Another writer replaces the entry while this one is judged.
+                source._cache[ACCOUNT_ID] = dataclasses.replace(source._cache[ACCOUNT_ID])
+                return inner.judge(accepted, pushed)
+
+        source._push = Changing()
+        lookup = source.lookup(ACCOUNT_ID, 9)
+        self.assertIsInstance(lookup, AccountChainLookup.Unavailable, lookup)
+        self.assertIn("kept changing", lookup.message)
+        self.assertEqual(len(calls), 4)
+        self.assertEqual(source._cache[ACCOUNT_ID].state.head_seq, 7)
+
+
 class Renewing(unittest.TestCase):
     def test_renew_the_cached_chain_when_the_same_chain_comes_back(self):
         clock = ManualClock()
@@ -313,6 +381,21 @@ class Renewing(unittest.TestCase):
         self.assertTrue(all(_found(answer, 9, start) for answer in answers), answers[:2])
         self.assertEqual(within, 2)
         self.assertEqual(len(http.seen), 3)
+
+
+    def test_hold_a_replayed_older_chain_to_maximum_stale_for(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7)))
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source.lookup(ACCOUNT_ID, 9)
+        clock.advance(3590)
+        behind = source.lookup(ACCOUNT_ID, 9)
+        clock.advance(12)
+        replayed = source.lookup(ACCOUNT_ID, 9)
+        self.assertTrue(_found(behind, 9), behind)
+        self.assertIsInstance(replayed, AccountChainLookup.Unavailable, replayed)
+        self.assertIn("maximum_stale_for", replayed.message)
+        self.assertEqual(len(http.seen), 2, "the replay answered without asking")
 
 
 class TheHomeDomain(unittest.TestCase):
