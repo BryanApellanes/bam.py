@@ -239,6 +239,34 @@ class TheAssertionsOneForm(unittest.TestCase):
                 "a byte order mark": b"\xef\xbb\xbf{" + body + b"}",
                 "too deep": b"{" + body + b',"x":' + b"[" * 64 + b"]" * 64 + b"}"}[name]
 
+    def test_holds_integers_to_newtonsofts_380_characters(self):
+        # C#'s Newtonsoft refuses a longer integer literal, sign included, so the entry is BadAssertion there.
+        self.assertEqual(self.check(client_data={"n": int("9" * 380)}), "Verified")
+        self.assertEqual(self.check(client_data={"n": -int("9" * 379)}), "Verified")
+        self.assertEqual(self.check(client_data={"n": int("9" * 381)}), "BadAssertion@4")
+        self.assertEqual(self.check(client_data={"n": -int("9" * 380)}), "BadAssertion@4")
+        self.assertEqual(self.check(client_data={"n": [1, {"m": int("9" * 381)}]}), "BadAssertion@4")
+        self.assertEqual(self.check(client_data={"n": float("1e300")}), "Verified")
+
+    def test_answers_the_same_whatever_the_process_allows_int_to_parse(self):
+        import sys
+        entry = PasskeyChain().entry(retire(DEVICE_W), self.passkey.signer())
+        challenge = challenge_for(encode_account_key_entry(entry)).encode("ascii")
+        body = b'{"type":"webauthn.get","challenge":"' + challenge + b'","origin":"https://dev.whoiam.is","n":'
+        limit = sys.get_int_max_str_digits()
+        try:
+            for setting in (0, 640):
+                sys.set_int_max_str_digits(setting)
+                with self.subTest(setting=setting):
+                    self.assertEqual(self.check(client_data=body + b"9" * 5000 + b"}"), "BadAssertion@4")
+                    self.assertEqual(self.check(client_data=body + b"9" * 380 + b"}"), "Verified")
+        finally:
+            sys.set_int_max_str_digits(limit)
+
+    def test_an_integer_never_passes_for_a_string(self):
+        self.assertEqual(self.check(client_data={"type": 7}), "BadAssertion@4")
+        self.assertEqual(self.check(client_data={"crossOrigin": 0}), "BadAssertion@4")
+
     def test_accepts_sixty_four_nested_containers(self):
         entry = PasskeyChain().entry(retire(DEVICE_W), self.passkey.signer())
         challenge = challenge_for(encode_account_key_entry(entry)).encode("ascii")
@@ -303,6 +331,17 @@ class TheRelyingPartyPolicy(unittest.TestCase):
                                ("dev", [RelyingPartyEntry("whoiam.is", ("https://a",)), RelyingPartyEntry("whoiam.is", ("https://b",))])):
             with self.subTest(level=level, entries=entries), self.assertRaises(ValueError):
                 RelyingPartyPolicy.for_level(level, entries)
+
+    def test_is_made_only_for_a_level_or_as_none(self):
+        # As in C#, whose constructor is private: a policy without a level is NONE and allows nothing.
+        with self.assertRaises(TypeError):
+            RelyingPartyPolicy(None, {"whoiam.is": frozenset({"https://dev.whoiam.is"})})
+        with self.assertRaises(TypeError):
+            RelyingPartyPolicy("prod", {"WhoIAm.is": frozenset({" "})})
+        with self.assertRaises(AttributeError):
+            POLICY.level = None
+        self.assertEqual(POLICY.level, "dev")
+        self.assertIsNone(RelyingPartyPolicy.NONE.level)
 
     def test_the_verifier_refuses_a_policy_for_another_level(self):
         prod = RelyingPartyPolicy.for_level("prod", [RelyingPartyEntry("whoiam.is", ("https://whoiam.is",))])

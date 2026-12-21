@@ -27,6 +27,8 @@ FLAG_EXTENSIONS = 0x80
 AUTHENTICATOR_HEADER_BYTES = 37
 # System.Text.Json's Utf8JsonReader, which the C# check reads clientDataJSON with, refuses a 65th nested container.
 _MAXIMUM_JSON_DEPTH = 64
+# Newtonsoft, which reads it next, refuses an integer literal longer than this, sign included.
+_MAXIMUM_INTEGER_CHARACTERS = 380
 _ES256 = -7
 
 
@@ -59,7 +61,7 @@ def read_client_data(raw: bytes) -> Tuple[Optional[ClientData], Optional[str]]:
     problem = _strict_json_problem(raw)
     if problem is not None:
         return None, "clientDataJSON " + problem
-    members = json.loads(bytes(raw).decode("utf-8"))
+    members = _loads(bytes(raw).decode("utf-8"))
     values = [members.get(name) for name in ("type", "challenge", "origin")]
     if any(not isinstance(value, str) or value == "" for value in values):
         return None, "clientDataJSON is missing type, challenge or origin, or one of them is not a string."
@@ -147,9 +149,18 @@ class RelyingPartyPolicy:
 
     NONE: "RelyingPartyPolicy"
 
-    def __init__(self, level: Optional[str], origins: Mapping[str, frozenset]):
-        self.level = level
+    def __init__(self, level: Optional[str], origins: Mapping[str, frozenset], _made_here=None):
+        # Only for_level and NONE make one, as only they do in C#: a policy without a level then always allows nothing,
+        # so it can't carry RP ids past the verifier's level check.
+        if _made_here is not _MADE_HERE:
+            raise TypeError("Make a policy with RelyingPartyPolicy.for_level, or use RelyingPartyPolicy.NONE.")
+        self._level = level
         self._origins = dict(origins)
+
+    @property
+    def level(self) -> Optional[str]:
+        """The level the policy is for, or None for NONE."""
+        return self._level
 
     @staticmethod
     def for_level(level: str, entries: Iterable[RelyingPartyEntry]) -> "RelyingPartyPolicy":
@@ -165,7 +176,7 @@ class RelyingPartyPolicy:
             if entry.rp_id in origins:
                 raise ValueError("%s appears twice." % entry.rp_id)
             origins[entry.rp_id] = frozenset(listed)
-        return RelyingPartyPolicy(level, origins)
+        return RelyingPartyPolicy(level, origins, _MADE_HERE)
 
     def allows_rp_id(self, rp_id: str) -> bool:
         return isinstance(rp_id, str) and rp_id in self._origins
@@ -174,7 +185,8 @@ class RelyingPartyPolicy:
         return isinstance(rp_id, str) and isinstance(origin, str) and origin in self._origins.get(rp_id, ())
 
 
-RelyingPartyPolicy.NONE = RelyingPartyPolicy(None, {})
+_MADE_HERE = object()
+RelyingPartyPolicy.NONE = RelyingPartyPolicy(None, {}, _MADE_HERE)
 
 
 def _is_blank(text: str) -> bool:
@@ -191,7 +203,7 @@ def _strict_json_problem(raw: bytes) -> Optional[str]:
     if _too_deep(text):
         return "is not valid JSON."
     try:
-        value = json.loads(text, object_pairs_hook=_members, parse_constant=_no_constant)
+        value = _loads(text)
     except _RepeatedMember:
         return "repeats a member."
     except (ValueError, RecursionError):
@@ -201,6 +213,24 @@ def _strict_json_problem(raw: bytes) -> Optional[str]:
 
 class _RepeatedMember(ValueError):
     pass
+
+
+class _Integer:
+    """A JSON integer, kept as its text: never a str, so it can't pass as one, and never int(), so the answer doesn't
+    depend on sys.int_max_str_digits."""
+
+    def __init__(self, literal: str):
+        self.literal = literal
+
+
+def _loads(text: str):
+    return json.loads(text, object_pairs_hook=_members, parse_constant=_no_constant, parse_int=_integer)
+
+
+def _integer(literal: str) -> _Integer:
+    if len(literal) > _MAXIMUM_INTEGER_CHARACTERS:
+        raise ValueError("An integer is longer than %d characters." % _MAXIMUM_INTEGER_CHARACTERS)
+    return _Integer(literal)
 
 
 def _members(pairs):
