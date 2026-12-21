@@ -223,7 +223,7 @@ class RequestShape(unittest.TestCase):
         sent = transport.sent[1][2]
         self.assertEqual(sorted(name.lower() for name in sent),
                          ["authorization", "x-bam-body-signature", "x-bam-body-signature-algorithm",
-                          "x-bam-proof-nonce", "x-bam-timestamp", "x-trace"])
+                          "x-bam-proof-nonce", "x-bam-proof-version", "x-bam-timestamp", "x-trace"])
         self.assertEqual(sent["Authorization"], "Bearer " + token)
         self.assertEqual(sent["X-Bam-Timestamp"], "1790000000")
 

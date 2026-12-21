@@ -15,6 +15,7 @@ from bam_py import (
     ProofSigner,
     Response,
     client_token,
+    canonical_audience,
     compose,
     decode_token,
     load_public_key,
@@ -122,8 +123,21 @@ class Flow(unittest.TestCase):
         self.client.token()
         slow = ActorClient(self.host.origin, "ada", self.keys, audience=self.host.audience, clock=self.clock)
         slow._token, slow._token_expires = self.client._token, self.client._token_expires
-        slow._proofs = ProofSigner(self.keys, clock=lambda: self.clock.now - 301)
+        slow._proofs = ProofSigner(self.keys, clock=lambda: self.clock.now - 301, audience=self.host.origin)
         self.assertEqual(slow.send("GET", "/things").status, 401)
+
+    def test_a_proof_for_another_host_is_refused_and_version_1_still_works(self):
+        self.client.register()
+        self.host.admit("ada")
+        self.assertEqual(self.client.send("GET", "/things").status, 200)
+        elsewhere = ActorClient(self.host.origin, "ada", self.keys, audience=self.host.audience, clock=self.clock,
+                                proof_audience="https://elsewhere.test")
+        self.assertEqual(elsewhere.send("GET", "/things").status, 401)
+        older = ActorClient(self.host.origin, "ada", self.keys, audience=self.host.audience, clock=self.clock, proof_version=1)
+        self.assertEqual(older.send("GET", "/things").status, 200)
+        self.host.accepted_versions = (2,)
+        self.assertEqual(older.send("GET", "/things").status, 401)
+        self.assertEqual(self.client.send("GET", "/things").status, 200)
 
 
 class RecordingTransport:
@@ -139,7 +153,9 @@ class RecordingTransport:
 class Parts(unittest.TestCase):
     def test_a_proof_signs_the_request_it_names(self):
         keys = MemoryActorKeyStore()
-        headers = ProofSigner(keys, clock=lambda: 1790000000, nonce_source=lambda: "fixed-nonce-0001").sign("post", "/a?b=1", b"{}")
+        headers = ProofSigner(keys, clock=lambda: 1790000000, nonce_source=lambda: "fixed-nonce-0001",
+                              version=1).sign("post", "/a?b=1", b"{}")
+        self.assertNotIn("X-Bam-Proof-Version", headers)
         self.assertEqual(headers["X-Bam-Timestamp"], "1790000000")
         self.assertEqual(headers["X-Bam-Proof-Nonce"], "fixed-nonce-0001")
         self.assertEqual(headers["X-Bam-Body-Signature-Algorithm"], "SHA256WITHECDSA")
@@ -148,12 +164,65 @@ class Parts(unittest.TestCase):
         self.assertFalse(judge_proof("POST", "/a?b=2", b"{}", lowered, keys.public_key(), 1790000000, set()))
         self.assertFalse(judge_proof("POST", "/a?b=1", b"{ }", lowered, keys.public_key(), 1790000000, set()))
 
+    def test_a_version_2_proof_names_its_host(self):
+        keys = MemoryActorKeyStore()
+        headers = ProofSigner(keys, clock=lambda: 1790000000, nonce_source=lambda: "fixed-nonce-0001",
+                              audience="HTTPS://API.Example.test:443/").sign("post", "/a?b=1", b"{}")
+        self.assertEqual(headers["X-Bam-Proof-Version"], "2")
+        lowered = {name.lower(): value for name, value in headers.items()}
+        both = (1, 2)
+        self.assertTrue(judge_proof("POST", "/a?b=1", b"{}", lowered, keys.public_key(), 1790000000, set(),
+                                    accepted_versions=both, audience="https://api.example.test"))
+        self.assertFalse(judge_proof("POST", "/a?b=1", b"{}", lowered, keys.public_key(), 1790000000, set(),
+                                     accepted_versions=both, audience="https://other.example.test"))
+        # A host that accepts only version 1 refuses it.
+        self.assertFalse(judge_proof("POST", "/a?b=1", b"{}", lowered, keys.public_key(), 1790000000, set()))
+
+    def test_a_signer_refuses_a_version_or_audience_it_cannot_use(self):
+        keys = MemoryActorKeyStore()
+        for bad in (dict(), dict(version=3, audience="https://a.test"), dict(version=0), dict(version=True, audience="https://a.test"),
+                    dict(audience="https://a.test/path"), dict(audience="https://bücher.example")):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                ProofSigner(keys, **bad)
+        self.assertIsNone(ProofSigner(keys, version=1, audience="ignored").audience)
+        self.assertEqual(ProofSigner(keys, audience="https://A.test:443").audience, "https://a.test")
+
+    def test_the_client_signs_version_2_for_its_origin_by_default(self):
+        answers = [Response(200, {}, b"{}"), Response(200, {}, b"{}"), Response(200, {}, b"{}")]
+        transport = RecordingTransport(answers)
+        keys = MemoryActorKeyStore()
+        default = ActorClient("https://API.example.test/", "ada", keys, audience="aud", transport=transport, server_tokens=False)
+        named = ActorClient("https://api.example.test", "ada", keys, audience="aud", transport=transport, server_tokens=False,
+                            proof_audience="https://www.example.test")
+        older = ActorClient("https://api.example.test", "ada", keys, audience="aud", transport=transport, server_tokens=False,
+                            proof_version=1)
+        for client in (default, named, older):
+            client.send("GET", "/things", headers={"X-Bam-Proof-Version": "9"})
+        sent = [headers for _, _, headers, _ in transport.sent]
+        self.assertEqual(default._proofs.audience, "https://api.example.test")
+        self.assertEqual(sent[0]["X-Bam-Proof-Version"], "2")
+        self.assertEqual(named._proofs.audience, "https://www.example.test")
+        self.assertEqual(sent[1]["X-Bam-Proof-Version"], "2")
+        # Version 1 sends no version header, and a caller's header of that name is never sent.
+        self.assertNotIn("X-Bam-Proof-Version", sent[2])
+        self.assertEqual(sum(1 for name in sent[2] if name.lower() == "x-bam-proof-version"), 0)
+
+    def test_the_client_asks_for_proof_audience_when_its_origin_is_not_one(self):
+        keys = MemoryActorKeyStore()
+        transport = RecordingTransport([])
+        with self.assertRaises(ValueError) as unicode_host:
+            ActorClient("https://bücher.example", "ada", keys, transport=transport)
+        self.assertIn("proof_audience", str(unicode_host.exception))
+        given = ActorClient("https://bücher.example", "ada", keys, transport=transport,
+                            proof_audience="https://xn--bcher-kva.example")
+        self.assertEqual(given._proofs.audience, "https://xn--bcher-kva.example")
+
     def test_two_proofs_of_one_request_differ(self):
-        signer = ProofSigner(MemoryActorKeyStore())
+        signer = ProofSigner(MemoryActorKeyStore(), audience="https://a.test")
         self.assertNotEqual(signer.sign("GET", "/a")["X-Bam-Proof-Nonce"], signer.sign("GET", "/a")["X-Bam-Proof-Nonce"])
 
     def test_a_proof_refuses_a_target_it_cannot_cover(self):
-        signer = ProofSigner(MemoryActorKeyStore())
+        signer = ProofSigner(MemoryActorKeyStore(), audience="https://a.test")
         for target in ("http://host/a", "a", "/a#top", "/a\nb"):
             with self.subTest(target=target), self.assertRaises(ValueError):
                 signer.sign("GET", target)
