@@ -203,12 +203,25 @@ class ResetDevicesOperation:
     op = "reset-devices"
 
 
+@dataclass(frozen=True)
+class SettleOperation:
+    """``settle``: a recovery passkey settles a fork for the branch that carries this entry (D4, bam.protocol#252).
+
+    It changes no keys. ``fork_seq`` is where the two branches first differ (at least 1, and before this entry's seq),
+    and ``discarded_hash`` the envelope hash, in lowercase hex, of the losing branch's entry there. The push judge reads it.
+    """
+
+    fork_seq: int
+    discarded_hash: str
+    op = "settle"
+
+
 AccountKeyOperation = Union[GenesisOperation, AddDeviceOperation, RemoveDeviceOperation, AddRecoveryOperation,
                             RemoveRecoveryOperation, LinkOperation, UnlinkOperation, MarkCompromisedOperation,
-                            ResetDevicesOperation]
+                            ResetDevicesOperation, SettleOperation]
 
 OPERATIONS = ("genesis", "add-device", "remove-device", "add-recovery", "remove-recovery", "link", "unlink",
-              "mark-compromised", "reset-devices")
+              "mark-compromised", "reset-devices", "settle")
 
 
 @dataclass(frozen=True)
@@ -466,6 +479,12 @@ def _read_operation(op: str, reader: _FieldReader) -> AccountKeyOperation:
         return LinkOperation(reader.next("domaintag"), reader.next("handletag"), reader.next("nonce"))
     if op == "unlink":
         return UnlinkOperation(reader.next("domaintag"))
+    if op == "settle":
+        fork_seq, discarded = reader.next("forkseq"), reader.next("discarded")
+        value = _decimal(fork_seq)
+        if value is None:
+            raise AccountKeyCodecError("forkseq is not a decimal in its one spelling.")
+        return SettleOperation(value, discarded)
     fingerprint, since = reader.next("fingerprint"), reader.next("since")
     value = _decimal(since)
     if value is None:
@@ -515,6 +534,8 @@ def _operation_lines(operation: AccountKeyOperation) -> list:
         return ["domaintag:" + operation.domain_tag]
     if isinstance(operation, MarkCompromisedOperation):
         return ["fingerprint:" + operation.fingerprint, "since:%d" % operation.since]
+    if isinstance(operation, SettleOperation):
+        return ["forkseq:%d" % operation.fork_seq, "discarded:" + operation.discarded_hash]
     return _device_lines(operation.device) + ["cancelled:%d" % operation.cancelled_seq]
 
 
@@ -579,6 +600,10 @@ def _operation_problem(operation) -> Optional[str]:
         if not is_hex64(operation.fingerprint):
             return "fingerprint must be 64 lowercase hex characters."
         return None if _is_long(operation.since) else "since must be a whole number from 0 to 2^63 - 1."
+    if isinstance(operation, SettleOperation):
+        if not _is_long(operation.fork_seq) or operation.fork_seq < 1:
+            return "forkseq must be at least 1: two branches always share genesis."
+        return None if is_hex64(operation.discarded_hash) else "discarded must be 64 lowercase hex characters."
     if isinstance(operation, ResetDevicesOperation):
         return "cancelled must be a whole number from 0 to 2^63 - 1." if not _is_long(operation.cancelled_seq) else _device_problem(operation.device)
     return "Not an operation."

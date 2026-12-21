@@ -1,5 +1,5 @@
 """Holds the account key chain verifier (bam.py#8) to bam.protocol's account-key-chain vectors, and to the rules the
-vectors don't reach: the structure limits, part C's NotYetSupported, and the entry codec's spellings.
+vectors don't reach: the structure limits, the delayed entries' NotYetSupported, and the entry codec's spellings.
 
 The vectors are the ones the C# AccountKeyChainVerifier is held to, written by spec/vectors/tools/generate.py.
 """
@@ -135,7 +135,7 @@ class TheVectorChain(unittest.TestCase):
     def test_refuses_each_refused_chain_with_its_code_and_seq(self):
         self.assertTrue(CHAIN["refusedChains"])
         codes = {value for name, value in vars(AccountKeyRefusal).items() if name.isupper()}
-        self.assertEqual(len(codes), 24)
+        self.assertEqual(len(codes), 33)
         for item in CHAIN["refusedChains"]:
             self.assertIn(item["refusal"], codes)
             with self.subTest(item["name"]):
@@ -229,11 +229,12 @@ class TheVerifier(unittest.TestCase):
                          "EnvelopeTooLarge")
         self.assertEqual(refusal(verify_account_key_chain([envelopes[0], None], "dev")), "EnvelopeTooLarge@1")
 
-    def test_waits_for_part_c_for_passkey_signers_and_reset_devices(self):
+    def test_holds_a_passkey_signer_to_a_webauthn_envelope_and_waits_for_the_delay_rules(self):
+        # The passkey rules themselves are in test_account_key_passkeys.py.
         writer = ChainWriter()
         passkey = writer.entry(LinkOperation(TAG_1, TAG_2, "A" * 16), AccountKeySigner.passkey("whoiam.is", b"\x01\x02"))
         signed = encode_account_key_envelope(AccountKeyEnvelope.der(encode_account_key_entry(passkey), b"\x30\x00"))
-        self.assertEqual(refusal(verify_account_key_chain(writer.envelopes + [signed], "dev")), "NotYetSupported@1")
+        self.assertEqual(refusal(verify_account_key_chain(writer.envelopes + [signed], "dev")), "WrongSignatureKind@1")
         writer = ChainWriter().add(DEVICE_A, ResetDevicesOperation(AccountDeviceKey(DEVICE_B.spki, REQUEST_B.spki, "Phone", "hardware"), 0))
         self.assertEqual(refusal(writer.verify()), "NotYetSupported@1")
 
