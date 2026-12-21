@@ -89,8 +89,8 @@ def to_home(url):
 class VectorKey:
     """A vector test key: its private scalar is public test data."""
 
-    def __init__(self, name):
-        item = next(item for item in CHAIN["keys"] if item["name"] == name)
+    def __init__(self, name, vectors=None):
+        item = next(item for item in (vectors or CHAIN)["keys"] if item["name"] == name)
         self.private = ec.derive_private_key(int(item["privateScalarHex"], 16), ec.SECP256R1())
         self.spki = base64.urlsafe_b64decode(item["spkiBase64Url"] + "=" * (-len(item["spkiBase64Url"]) % 4))
         self.fingerprint = item["fingerprint"]

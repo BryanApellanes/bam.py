@@ -26,8 +26,8 @@ The import name is `bam_py`. It needs Python 3.10 or later and the `cryptography
 
 - **Encrypted bodies.** Requests and answers travel as plain JSON, so use HTTPS. Sealed frames come in
   their own release once bam.protocol#116 is settled.
-- **Recovery passkeys in account key chains.** Entries signed by one, and `reset-devices`, are refused
-  as `NotYetSupported` (bam.protocol#103 part C).
+- **Delayed account key chain entries.** A recovery passkey's `add-device`, and `reset-devices`, are
+  refused as `NotYetSupported` until bam.protocol#253 defines their delays.
 - **Content signature certificate rules.** Step 4 of checking a content signature isn't ported; pass
   `RULES_NOT_PORTED` (see below).
 - **Connection reuse.** `HttpTransport` opens a connection per request (bam.py#3).
@@ -239,8 +239,20 @@ for line in KeyHistoryProjection().project(lookup.chain, lookup.state).keys:
     print(line.role, line.name, line.fingerprint[:12], line.removal)
 ```
 
-The chain verifier covers entries signed by device keys. Entries signed by recovery passkeys, and
-`reset-devices`, are refused as `NotYetSupported` until bam.protocol#103 part C defines their rules.
+The chain verifier covers entries signed by device keys and by recovery passkeys (bam.protocol#251). A
+recovery passkey's WebAuthn assertion is checked against a relying-party policy: the RP ids of the level and
+the origins each may sign from. Without one, every passkey-signed entry is refused as `RpIdNotAllowed`:
+
+```python
+from bam_py import AccountKeyChainVerifier, RelyingPartyEntry, RelyingPartyPolicy
+
+policy = RelyingPartyPolicy.for_level("dev", [RelyingPartyEntry("whoiam.is", ("https://dev.whoiam.is",))])
+result = AccountKeyChainVerifier("dev", relying_parties=policy).verify(envelopes)
+```
+
+A passkey may sign `remove-device`, `mark-compromised` and `settle` (which decides a fork when a chain is
+pushed). Its `add-device`, and `reset-devices`, are refused as `NotYetSupported` until bam.protocol#253.
+`HttpAccountChainSource` verifies without a policy for now, as the C# reader does.
 
 ## Tests
 
@@ -267,4 +279,5 @@ The chain verifier covers entries signed by device keys. Entries signed by recov
 - A test against a real C# host.
 - The SKIP certificate and chain rules for content signatures (step 4). Until they are ported, pass
   `RULES_NOT_PORTED`.
-- Account key chain entries signed by recovery passkeys (bam.protocol#103 part C).
+- The delayed account key chain entries: a recovery passkey's `add-device`, and `reset-devices`
+  (bam.protocol#253).

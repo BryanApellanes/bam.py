@@ -1,8 +1,10 @@
 # Where these files come from
 
 Copied from `spec/vectors` in https://github.com/BryanApellanes/bam.protocol at commit
-`d802b40468c077f5728c2d02e4af77fea0754776` by `tools/sync_vectors.py`. Do not edit them here.
+`b7c76f10e2e782db9758b11ecf6340c5b27fe840` by `tools/sync_vectors.py`. Do not edit them here.
 
+- `account-key-chain-passkeys.json`
+- `account-key-chain-push.json`
 - `account-key-chain.json`
 - `canonical-request.json`
 - `content-signature.json`

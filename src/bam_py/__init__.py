@@ -39,6 +39,7 @@ from .account_key_entry import (
     RemoveDeviceOperation,
     RemoveRecoveryOperation,
     ResetDevicesOperation,
+    SettleOperation,
     SignatureKind,
     UnlinkOperation,
     account_key_envelope_hash,
@@ -111,6 +112,7 @@ from .keys import (
 from .proof import ProofSigner
 from .token import client_token, decode_token, encode_token, verify_token
 from .transport import DEFAULT_MAXIMUM_RESPONSE_BYTES, HttpTransport, Response, ResponseTooLarge, Transport
+from .webauthn import RelyingPartyEntry, RelyingPartyPolicy, challenge_for, is_supported_recovery_key, rp_tag
 
 __version__ = "0.1.0"
 
@@ -148,6 +150,7 @@ __all__ = [
     "RemoveDeviceOperation",
     "RemoveRecoveryOperation",
     "ResetDevicesOperation",
+    "SettleOperation",
     "SignatureKind",
     "UnlinkOperation",
     "account_key_envelope_hash",
@@ -210,6 +213,11 @@ __all__ = [
     "Response",
     "ResponseTooLarge",
     "Transport",
+    "RelyingPartyEntry",
+    "RelyingPartyPolicy",
+    "challenge_for",
+    "is_supported_recovery_key",
+    "rp_tag",
     "b64url_decode",
     "b64url_encode",
     "body_digest",
