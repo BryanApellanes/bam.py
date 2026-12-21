@@ -8,8 +8,11 @@ name: release
 #   0.1.0); the input is written into the build only, nothing is committed.
 #
 # Dry run, then release:
-#   1. Run "release" from main with version 0.1.0rc1. Then, in a clean venv:
-#        pip install -i https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ bam-protocol==0.1.0rc1
+#   1. Run "release" from main with version 0.1.0rc1. Then, in a clean venv, install the dependency
+#      from PyPI and only bam-protocol from TestPyPI (a mixed-index install could take a squatted
+#      dependency from TestPyPI):
+#        pip install "cryptography>=42"
+#        pip install --no-deps -i https://test.pypi.org/simple/ bam-protocol==0.1.0rc1
 #      and run the tests against it.
 #   2. With the owner's go, tag main as v0.1.0 and push the tag.
 #
