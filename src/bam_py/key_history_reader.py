@@ -611,7 +611,8 @@ class HttpAccountChainSource:
                 now: float) -> Optional[AccountChainLookupResult]:
         """Answers without asking when the repository was asked about this account within the last ``refetch_after``
         (``not_found_for`` after a 404). After a chain, only a lookup for a seq past the cached head is replayed, with
-        the cached chain (which has no entry at that seq, so nothing verifies against it). A cached chain that reaches the
+        the cached chain (which has no entry at that seq, so nothing verifies against it), held to ``maximum_stale_for``
+        (_past_head). A cached chain that reaches the
         seq only gets here once it is older than ``cache_for``, and then the lookup asks, so the replay never stretches
         ``cache_for`` (bam.protocol#261). After a chain judged Behind (a lagging source), a lookup the cached chain reaches
         is answered from it as _unconfirmed would, without asking again, so a lagging repository costs one request per
@@ -628,7 +629,7 @@ class HttpAccountChainSource:
             return None
         if asked.miss is None:
             if cached is not None and cached.state.head_seq < minimum_head_seq:
-                return _found_in(cached)
+                return self._past_head(cached, now)
             if asked.behind:
                 return self._usable(cached, minimum_head_seq, "An older chain than the one held was served %s seconds ago."
                                     % _seconds(age), now)
@@ -636,6 +637,18 @@ class HttpAccountChainSource:
         if isinstance(asked.miss, AccountChainLookup.Unavailable):
             return self._usable(cached, minimum_head_seq, asked.miss.message, now)
         return asked.miss
+
+    def _past_head(self, cached: _CachedChain, now: float) -> AccountChainLookupResult:
+        """The replay's answer for a seq past the cached head: the cached chain (which has no entry at that seq), but only
+        while it was confirmed within ``maximum_stale_for``, like every other answer from the cache. Past that the lookup
+        is Unavailable without asking, as the replay is meant to save the request (bam.protocol#279). Called under the
+        lock."""
+        stale = self._options.maximum_stale_for
+        if stale is not None and now - cached.fetched_at >= stale:
+            return AccountChainLookup.Unavailable("The cached chain does not reach the seq asked for, and was last confirmed "
+                                                  "%s seconds ago, longer than maximum_stale_for (%s seconds)."
+                                                  % (_seconds(now - cached.fetched_at), _seconds(stale)))
+        return _found_in(cached)
 
     def _remember(self, account_id: str, asked: _Asked) -> None:
         """Remembers when the repository was last asked about an account and what it said, dropping answers too old to

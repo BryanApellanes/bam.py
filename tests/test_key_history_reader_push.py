@@ -398,6 +398,35 @@ class Renewing(unittest.TestCase):
         self.assertEqual(len(http.seen), 2, "the replay answered without asking")
 
 
+    def test_hold_a_seq_past_head_replayed_after_behind_to_maximum_stale_for(self):
+        # bam.protocol#279: the seq-past-head replay is an answer from the cache too.
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7)))
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source.lookup(ACCOUNT_ID, 9)
+        clock.advance(3590)
+        source.lookup(ACCOUNT_ID, 9)
+        clock.advance(12)
+        past_head = source.lookup(ACCOUNT_ID, 10)
+        self.assertIsInstance(past_head, AccountChainLookup.Unavailable, past_head)
+        self.assertIn("maximum_stale_for", past_head.message)
+        self.assertEqual(len(http.seen), 2, "the replay answered without asking")
+
+    def test_hold_a_seq_past_head_replayed_after_a_chain_to_maximum_stale_for(self):
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9)))
+        options = HttpAccountChainSourceOptions(cache_for=5, refetch_after=15, maximum_stale_for=10)
+        source = HttpAccountChainSource(dev_level(), options, http, clock)
+        source.lookup(ACCOUNT_ID, 9)
+        clock.advance(8)
+        within = source.lookup(ACCOUNT_ID, 10)
+        clock.advance(4)
+        past = source.lookup(ACCOUNT_ID, 10)
+        self.assertTrue(_found(within, 9), within)
+        self.assertIsInstance(past, AccountChainLookup.Unavailable, past)
+        self.assertIn("maximum_stale_for", past.message)
+        self.assertEqual(len(http.seen), 1, "the replay answered without asking")
+
 class TheHomeDomain(unittest.TestCase):
     def test_never_send_the_home_domain_the_repositorys_etag(self):
         up = [True]
