@@ -1,6 +1,7 @@
 """What the account key chain and key history tests share: the vectors, a chain writer that signs with the vector
 keys, a clock the tests move, and scripted repositories that stand in for the HTTP layer."""
 import base64
+import contextlib
 import json
 import os
 import threading
@@ -15,6 +16,7 @@ from bam_py import (
     encode_account_key_entry,
     encode_account_key_envelope,
 )
+from bam_py import key_history_reader
 
 VECTORS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vectors")
 REPOSITORY = "https://dev.keys.example/"
@@ -198,7 +200,14 @@ class GatedHttp:
         if not self._arrived.acquire(timeout=10):
             raise TimeoutError("No request arrived.")
 
+    @property
+    def arrived(self):
+        """How many requests have arrived."""
+        with self._lock:
+            return len(self._pending)
+
     def answer(self, index, reply):
+        """Releases a request with a reply, None for an unreachable host, or an exception the layer raises."""
         with self._lock:
             slot = self._pending[index]
         slot["reply"] = reply
@@ -213,7 +222,46 @@ class GatedHttp:
             raise TimeoutError("No answer was released.")
         if slot["reply"] is None:
             raise ConnectionRefusedError("The repository is unreachable.")
+        if isinstance(slot["reply"], BaseException):
+            raise slot["reply"]
         return slot["reply"]
+
+
+class _JoinWatch:
+    def __init__(self):
+        self._joined = threading.Semaphore(0)
+
+    def joined(self):
+        self._joined.release()
+
+    def wait_for_join(self, count=1):
+        """Waits until count lookups have started waiting on a fetch another lookup is running."""
+        for _ in range(count):
+            if not self._joined.acquire(timeout=10):
+                raise TimeoutError("No lookup joined the shared fetch.")
+
+
+@contextlib.contextmanager
+def watching_joins():
+    """Lets a test wait until lookups have joined a shared fetch before it answers, so the test doesn't race them."""
+    watch = _JoinWatch()
+    original = key_history_reader._SharedFetch
+
+    class _SignallingEvent(threading.Event):
+        def wait(self, timeout=None):
+            watch.joined()
+            return super().wait(timeout)
+
+    class _WatchedFetch(original):
+        def __init__(self):
+            super().__init__()
+            self.done = _SignallingEvent()
+
+    key_history_reader._SharedFetch = _WatchedFetch
+    try:
+        yield watch
+    finally:
+        key_history_reader._SharedFetch = original
 
 
 class Background:
