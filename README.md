@@ -254,6 +254,23 @@ A passkey may sign `remove-device`, `mark-compromised` and `settle` (which decid
 pushed). Its `add-device`, and `reset-devices`, are refused as `NotYetSupported` until bam.protocol#253.
 `HttpAccountChainSource` verifies without a policy for now, as the C# reader does.
 
+A domain that holds an accepted chain judges each chain pushed to it with `AccountKeyChainPush`
+(bam.protocol#252). The judge never raises for a bad push. It raises `ValueError` only when the accepted
+chain itself doesn't verify, since the domain's own record then needs repair.
+
+```python
+from bam_py import AccountKeyChainPush, AccountKeyPushResult
+
+result = AccountKeyChainPush(verifier).judge(accepted_envelopes, pushed_envelopes)
+if result.accepted:                      # Extended, or Settled: a recovery passkey decided a fork
+    store(pushed_envelopes)
+elif isinstance(result, AccountKeyPushResult.Fork):
+    print("the chains split at", result.fork_seq)
+```
+
+The other results are `AlreadyHeld`, `Behind`, `Refused` (the push doesn't verify) and `ConflictBelowHead` (a
+removed device key rewrote history).
+
 ## Tests
 
     pip install -e .

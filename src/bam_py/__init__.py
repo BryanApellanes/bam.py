@@ -18,6 +18,7 @@ from .account_key_chain import (
     AccountRecoveryRecord,
     verify_account_key_chain,
 )
+from .account_key_push import AccountKeyChainPush, AccountKeyPushResult
 from .account_key_entry import (
     ACCOUNT_KEY_ENVELOPE_MAGIC,
     ACCOUNT_KEY_TAG,
@@ -130,6 +131,8 @@ __all__ = [
     "AccountLinkRecord",
     "AccountRecoveryRecord",
     "verify_account_key_chain",
+    "AccountKeyChainPush",
+    "AccountKeyPushResult",
     "ACCOUNT_KEY_ENVELOPE_MAGIC",
     "ACCOUNT_KEY_TAG",
     "MAXIMUM_ACCOUNT_KEY_ENVELOPE_BYTES",
