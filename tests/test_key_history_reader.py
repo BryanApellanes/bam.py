@@ -24,16 +24,20 @@ from chain_fixture import (
     BrokenBody,
     FakeReply,
     GatedHttp,
+    HOME,
     ManualClock,
+    RoutedHttp,
     ScriptedHttp,
     account_id_of,
     dev_level,
     document_at,
     envelope_bytes,
     forked_document,
+    home_level,
     json_reply,
     other_account_document,
     status_reply,
+    to_home,
     watching_joins,
 )
 
@@ -44,6 +48,13 @@ NOT_FOUND_FOR = HttpAccountChainSourceOptions().not_found_for
 
 def source(http, clock=None, options=None):
     return HttpAccountChainSource(dev_level(), options, http, clock or ManualClock())
+
+
+def source_with_home(http, clock=None, options=None):
+    return HttpAccountChainSource(dev_level(), options, http, clock or ManualClock(), home_domain=home_level())
+
+
+HOUR = HttpAccountChainSourceOptions(maximum_stale_for=3600)
 
 
 def found(lookup, head_seq=None, from_cache=None):
@@ -391,6 +402,181 @@ class Offline(unittest.TestCase):
         clock.advance(3600)
         self.assertTrue(found(reader.lookup(ACCOUNT_ID, 9), from_cache=True))
         self.assertIsInstance(reader.lookup(ACCOUNT_ID, 10), AccountChainLookup.Unavailable)
+
+
+class Staleness(unittest.TestCase):
+    """A cached chain stands in only while the repository or the home domain confirmed it within maximum_stale_for
+    (bam.py#13, mirroring bam.protocol#249)."""
+
+    def test_stop_using_a_stale_chain_past_maximum_stale_for(self):
+        clock = ManualClock()
+        repository = ScriptedHttp(json_reply(document_at(9)), None)
+        bounded = source(repository, clock, HOUR)
+        unbounded = source(ScriptedHttp(json_reply(document_at(9)), None), clock,
+                           HttpAccountChainSourceOptions(maximum_stale_for=None))
+        bounded.lookup(ACCOUNT_ID)
+        unbounded.lookup(ACCOUNT_ID)
+        clock.advance(59 * MINUTES + 50)
+        within = bounded.lookup(ACCOUNT_ID, 9)
+        requests_before_replay = len(repository.seen)
+        clock.advance(11)
+        replayed_past = bounded.lookup(ACCOUNT_ID, 9)
+        replay_asked = len(repository.seen) != requests_before_replay
+        clock.advance(HOUR.refetch_after)
+        fetched_past = bounded.lookup(ACCOUNT_ID, 9)
+        clock.advance(10 * 86400)
+        no_bound = unbounded.lookup(ACCOUNT_ID, 9)
+        self.assertTrue(found(within, 9, True), within)
+        self.assertIsInstance(replayed_past, AccountChainLookup.Unavailable)
+        self.assertIn("maximum_stale_for", replayed_past.message)
+        self.assertFalse(replay_asked)
+        self.assertIsInstance(fetched_past, AccountChainLookup.Unavailable)
+        self.assertIn("maximum_stale_for", fetched_past.message)
+        self.assertTrue(found(no_bound, from_cache=True), no_bound)
+
+    def test_say_when_a_repository_last_confirmed_the_chain(self):
+        clock = ManualClock()
+        start = clock.now
+        reader = source(ScriptedHttp(json_reply(document_at(7), '"h7"'), status_reply(304), json_reply(document_at(0)),
+                                     None), clock)
+        fetched = reader.lookup(ACCOUNT_ID).fetched_at
+        clock.advance(1 * MINUTES)
+        cache_hit = reader.lookup(ACCOUNT_ID).fetched_at
+        clock.advance(5 * MINUTES)
+        revalidated_at = clock.now
+        revalidated = reader.lookup(ACCOUNT_ID).fetched_at
+        clock.advance(6 * MINUTES)
+        shorter = reader.lookup(ACCOUNT_ID).fetched_at
+        clock.advance(6 * MINUTES)
+        fell_back = reader.lookup(ACCOUNT_ID)
+        self.assertEqual(fetched, start)
+        self.assertEqual(cache_hit, start)
+        self.assertEqual(revalidated, revalidated_at)
+        # A shorter chain didn't confirm the cached one, so the time stays.
+        self.assertEqual(shorter, revalidated_at)
+        self.assertTrue(found(fell_back, 7, True), fell_back)
+        self.assertEqual(fell_back.fetched_at, revalidated_at)
+
+    def test_hold_an_older_chain_from_either_source_to_maximum_stale_for(self):
+        home_clock = ManualClock()
+        start = home_clock.now
+        repository_up = [True]
+        via_home = RoutedHttp(lambda url, headers: json_reply(document_at(7)) if to_home(url)
+                              else json_reply(document_at(9)) if repository_up[0] else None)
+        with_home = source_with_home(via_home, home_clock, HOUR)
+        with_home.lookup(ACCOUNT_ID)
+        repository_up[0] = False
+        home_clock.advance(30 * MINUTES)
+        home_within = with_home.lookup(ACCOUNT_ID, 9)
+        home_clock.advance(31 * MINUTES)
+        home_past = with_home.lookup(ACCOUNT_ID, 9)
+
+        repository_clock = ManualClock()
+        repository_only = source(ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7))), repository_clock, HOUR)
+        repository_only.lookup(ACCOUNT_ID)
+        repository_clock.advance(30 * MINUTES)
+        repository_within = repository_only.lookup(ACCOUNT_ID, 9)
+        repository_clock.advance(31 * MINUTES)
+        repository_past = repository_only.lookup(ACCOUNT_ID, 9)
+
+        self.assertTrue(found(home_within, 9), home_within)
+        self.assertEqual(home_within.fetched_at, start)
+        self.assertIsInstance(home_past, AccountChainLookup.Unavailable)
+        self.assertIn("older chain", home_past.message)
+        self.assertIn("maximum_stale_for", home_past.message)
+        self.assertTrue(found(repository_within, 9), repository_within)
+        self.assertEqual(repository_within.fetched_at, start)
+        self.assertIsInstance(repository_past, AccountChainLookup.Unavailable)
+        self.assertIn("older chain", repository_past.message)
+
+
+class HomeDomain(unittest.TestCase):
+    """An optional second address at the repository's level, asked only when the repository is down (bam.py#13)."""
+
+    def test_ask_the_home_domain_when_the_repository_is_down(self):
+        clock = ManualClock()
+        unreachable = RoutedHttp(lambda url, headers: json_reply(document_at(9), '"home9"') if to_home(url) else None)
+        via_home = source_with_home(unreachable, clock).lookup(ACCOUNT_ID, 9)
+        failing = RoutedHttp(lambda url, headers: json_reply(document_at(9)) if to_home(url) else status_reply(503))
+        after_503 = source_with_home(failing, clock).lookup(ACCOUNT_ID, 9)
+        missing = RoutedHttp(lambda url, headers: json_reply(document_at(9)) if to_home(url) else status_reply(404))
+        after_404 = source_with_home(missing, clock).lookup(ACCOUNT_ID, 9)
+        self.assertTrue(found(via_home, 9, False), via_home)
+        self.assertEqual(via_home.fetched_at, clock.now)
+        self.assertEqual([url for url, _ in unreachable.seen], [REPOSITORY + "keys/" + ACCOUNT_ID, HOME + "keys/" + ACCOUNT_ID])
+        self.assertNotIn("If-None-Match", unreachable.seen[1][1])
+        self.assertTrue(found(after_503, 9), after_503)
+        # A 404 is an answer, not an outage.
+        self.assertIsInstance(after_404, AccountChainLookup.NotFound)
+        self.assertEqual(len(missing.seen), 1)
+
+    def test_hold_the_home_domain_to_the_same_anchor_and_checks(self):
+        clock = ManualClock()
+        home_answers = [json_reply(forked_document()), json_reply(document_at(7)), json_reply(other_account_document()),
+                        status_reply(404)]
+        repository_up = [True]
+        http = RoutedHttp(lambda url, headers: home_answers.pop(0) if to_home(url)
+                          else json_reply(document_at(9)) if repository_up[0] else None)
+        reader = source_with_home(http, clock)
+        reader.lookup(ACCOUNT_ID)
+        repository_up[0] = False
+        clock.advance(6 * MINUTES)
+        fork = reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        older = reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        other = reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        home_missing = reader.lookup(ACCOUNT_ID, 10)
+        self.assertEqual(getattr(fork, "code", None), "Rewound")
+        self.assertTrue(found(older, 9, True), older)
+        self.assertEqual(getattr(other, "code", None), "WrongAccount")
+        self.assertIsInstance(home_missing, AccountChainLookup.Unavailable)
+        self.assertIn("repository", home_missing.message)
+        self.assertIn("home domain", home_missing.message)
+
+    def test_keep_only_the_repositorys_etags(self):
+        clock = ManualClock()
+        calls = [0]
+
+        def route(url, headers):
+            if to_home(url):
+                return json_reply(document_at(9), '"home9"')
+            calls[0] += 1
+            return (json_reply(document_at(7), '"p7"') if calls[0] == 1 else status_reply(503) if calls[0] == 2
+                    else json_reply(document_at(9), '"p9"'))
+
+        http = RoutedHttp(route)
+        reader = source_with_home(http, clock)
+        reader.lookup(ACCOUNT_ID)
+        clock.advance(6 * MINUTES)
+        via_home = reader.lookup(ACCOUNT_ID, 9)
+        clock.advance(6 * MINUTES)
+        reader.lookup(ACCOUNT_ID)
+        to_repository = [headers for url, headers in http.seen if not to_home(url)]
+        self.assertTrue(found(via_home, 9), via_home)
+        self.assertEqual(to_repository[1].get("If-None-Match"), '"p7"')
+        self.assertNotIn("If-None-Match", to_repository[2])
+
+    def test_refuse_a_home_domain_it_cannot_use(self):
+        dev = dev_level()
+        for bad in (RepositoryLevel("prod", HOME, ()), RepositoryLevel("dev", dev.base_uri, ()),
+                    RepositoryLevel("dev", "http://whoiam.example/", ()), "https://dev.whoiam.example/"):
+            with self.subTest(bad):
+                with self.assertRaises(ValueError):
+                    HttpAccountChainSource(dev, home_domain=bad)
+        self.assertEqual(HttpAccountChainSource(dev, home_domain=home_level()).home_domain.base_uri, HOME)
+        self.assertIsNone(HttpAccountChainSource(dev).home_domain)
+        options = HttpAccountChainSourceOptions
+        self.assertIsNotNone(options(maximum_stale_for=0).problem())
+        self.assertIsNotNone(options(maximum_stale_for=-1).problem())
+        self.assertIsNotNone(options(maximum_stale_for=float("nan")).problem())
+        self.assertIsNotNone(options(maximum_stale_for=True).problem())
+        self.assertIsNone(options(maximum_stale_for=None).problem())
+        self.assertEqual(options().maximum_stale_for, 86400)
+        self.assertIsNotNone(options(cache_for=7200, maximum_stale_for=3600).problem())
+        self.assertIsNone(options(cache_for=3600, maximum_stale_for=3600).problem())
+        self.assertIsNone(options(cache_for=3 * 86400, maximum_stale_for=None).problem())
 
 
 class Limits(unittest.TestCase):

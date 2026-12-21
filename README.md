@@ -191,9 +191,14 @@ What a lookup does:
    replaces it. A shorter chain gets the cached one back. A chain that differs from it is `Rewound`,
    and a 404 keeps it. So a repository can hold back a removal, but can't undo one this reader has
    seen.
-4. When the repository can't be reached, times out or answers with any other status, it uses the
-   cached chain if that reaches `minimum_head_seq`. Otherwise the answer is `Unavailable`. Read that
-   as unverified, never as valid.
+4. When the repository can't be reached, times out or answers with any other status, it asks the
+   home domain if you gave one (`home_domain=`, the account server's copy at the same level). The
+   home domain's answers pass the same checks against the same cache. Its 404 counts as
+   unavailable, and its ETags are never kept. When neither answers, the reader uses the cached chain
+   if that reaches `minimum_head_seq` and was confirmed within `maximum_stale_for` (1 day; `None`
+   for no bound). Otherwise the answer is `Unavailable`. Read that as unverified, never as valid.
+   A source that serves an older chain than the cached one gets the cached chain only within the
+   same limit, and every `Found` carries `fetched_at`: when its chain was last confirmed.
 5. Lookups for one account share one request while it is in flight. After the repository answers,
    the reader answers that account again without asking for `refetch_after` (15 seconds), even for
    a seq past the head it was just served, and for `not_found_for` (1 minute) after a 404. So a

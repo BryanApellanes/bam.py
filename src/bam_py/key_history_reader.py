@@ -44,11 +44,15 @@ class AccountChainLookup:
 
     @dataclass(frozen=True)
     class Found:
-        """A verified chain and its state. ``from_cache`` is True when it came from the cache, not this fetch."""
+        """A verified chain and its state. ``from_cache`` is True when it came from the cache, not this fetch.
+        ``fetched_at`` is when the repository or the home domain last confirmed the chain, on the source's clock
+        (time.monotonic by default): a fetch that served it or a 304 renews it; a cache hit, a fallback or an older
+        chain served instead keeps it."""
 
         chain: AccountKeyChain
         state: AccountKeyState
         from_cache: bool
+        fetched_at: Optional[float] = None
 
     @dataclass(frozen=True)
     class NotFound:
@@ -63,8 +67,9 @@ class AccountChainLookup:
 
     @dataclass(frozen=True)
     class Unavailable:
-        """The repository couldn't be reached or answered with an error, and no cached chain reaches the seq. A
-        verifier reads this as unverified, never as valid."""
+        """The repository (and the home domain, when there is one) couldn't be reached or answered with an error, and
+        no cached chain confirmed within ``maximum_stale_for`` reaches the seq. A verifier reads this as unverified,
+        never as valid."""
 
         message: str
 
@@ -96,6 +101,13 @@ class HttpAccountChainSourceOptions:
     - ``not_found_for``: how long after a 404 the source answers not found for that account without asking again, so
       unknown account ids can't force one fetch per lookup; an account created meanwhile is found within this long. At
       most an hour; zero turns it off.
+    - ``maximum_stale_for``: the oldest a cached chain may be and still answer a lookup (bam.protocol#249). When the
+      repository is down, or a source answers with an older chain than the cached one, a cached chain older than this
+      makes the lookup Unavailable instead, so an outage or a lagging source can't keep a removed device verifying for
+      longer than this. The age counts from when the repository or the home domain last confirmed the chain
+      (``Found.fetched_at``). None removes the bound, keeping a stale chain for as long as the outage lasts
+      (threeheadz-tracker#62 Q13); a verifier open to the public should keep one. Default one day; it must not be
+      shorter than ``cache_for``.
     """
 
     cache_for: float = 300.0
@@ -106,6 +118,7 @@ class HttpAccountChainSourceOptions:
     fetch_timeout: float = 10.0
     refetch_after: float = 15.0
     not_found_for: float = 60.0
+    maximum_stale_for: Optional[float] = 86400.0
 
     MAXIMUM_FETCH_TIMEOUT = 3600.0
     MAXIMUM_REPLAY_INTERVAL = 3600.0
@@ -134,6 +147,12 @@ class HttpAccountChainSourceOptions:
             return "refetch_after must not be negative and at most an hour."
         if not _is_number(self.not_found_for) or not 0 <= self.not_found_for <= self.MAXIMUM_REPLAY_INTERVAL:
             return "not_found_for must not be negative and at most an hour."
+        if self.maximum_stale_for is not None:
+            if not _is_number(self.maximum_stale_for) or self.maximum_stale_for <= 0:
+                return "maximum_stale_for must be positive, or None for no bound."
+            if self.cache_for > self.maximum_stale_for:
+                return ("cache_for must not be longer than maximum_stale_for, or the cache would answer with chains older "
+                        "than the staleness limit without asking.")
         return None
 
 
@@ -355,8 +374,12 @@ class HttpAccountChainSource:
 
     A lookup that needs seq n (a certificate's chainRef) uses the cached chain when it reaches n and is younger than
     ``cache_for``; otherwise it asks the repository with the cached ETag. When the repository can't be reached, times
-    out, breaks off or answers with another status (redirects included), the chain cached now is used if it reaches n,
-    and otherwise the answer is Unavailable.
+    out, breaks off or answers with another status (redirects included), the source asks the home domain when it was
+    given one (bam.protocol#249), under the same checks and against the same cache. When neither answers, the chain
+    cached now is used if it reaches n and the repository or the home domain confirmed it within ``maximum_stale_for``
+    (it can't see a later removal; threeheadz-tracker#62 Q13); otherwise the answer is Unavailable. Every Found says when
+    its chain was last confirmed, and a source that answers with an older chain than the cached one gets the cached chain
+    only within the same limit.
 
     A caller can't make the source ask the repository once per lookup (bam.protocol#260). Lookups for one account share
     one request while it is in flight: the lookup that starts it runs it, and the others wait for its answer. After the
@@ -368,17 +391,24 @@ class HttpAccountChainSource:
     chain that differs from it is refused as Rewound. The anchor lasts only as long as the cache entry.
 
     ``http`` sends the requests (StdlibChainHttp by default). ``clock`` gives the time in seconds that the cache ages by
-    (time.monotonic by default). The fetch deadline runs on time.monotonic. Raises ValueError when the level or the options
-    can't be used.
+    (time.monotonic by default). The fetch deadline runs on time.monotonic. ``home_domain`` is the account server's copy
+    (the home domain, whoiam.is), asked only when the repository can't be reached, times out or answers with an error;
+    None for none. It must be at the same level, at another address, and serve documents at ``keys/{accountId}`` like the
+    repository. Its answers pass the same checks and settle against the same cache, so it can't rewind a chain the
+    repository served, or the other way round. Its 404 counts as unavailable (only the repository is asked to hold every
+    account), its refusals stand, and its ETags are never kept or sent. Raises ValueError when the level, the home domain
+    or the options can't be used.
     """
 
     def __init__(self, level: RepositoryLevel, options: Optional[HttpAccountChainSourceOptions] = None,
-                 http: Optional[ChainHttp] = None, clock: Optional[Callable[[], float]] = None):
+                 http: Optional[ChainHttp] = None, clock: Optional[Callable[[], float]] = None, *,
+                 home_domain: Optional[RepositoryLevel] = None):
         options = options or HttpAccountChainSourceOptions()
-        problem = level.problem() or options.problem()
+        problem = level.problem() or _home_problem(level, home_domain) or options.problem()
         if problem is not None:
             raise ValueError(problem)
         self.level = level
+        self.home_domain = home_domain
         self._options = options
         self._http = http or StdlibChainHttp()
         self._clock = clock or time.monotonic
@@ -408,7 +438,7 @@ class HttpAccountChainSource:
             now = self._clock()
             cached = self._cache.get(account_id)
             if cached is not None and cached.state.head_seq >= minimum_head_seq and now - cached.fetched_at < self._options.cache_for:
-                return AccountChainLookup.Found(cached.chain, cached.state, True)
+                return _found_in(cached)
             shared = self._in_flight.get(account_id)
             started = shared is None
             if started:
@@ -452,12 +482,47 @@ class HttpAccountChainSource:
         shared.done.set()
 
     def _fetch(self, account_id: str, address: str, cached: Optional[_CachedChain]) -> AccountChainLookupResult:
-        """Asks the repository once. When it can't answer the result is Unavailable whatever is cached; each lookup
-        then falls back for the seq it asked for."""
+        """Asks the repository once and, when it is down and there is a home domain, the home domain once. An answer from
+        neither comes back as Unavailable whatever is cached; each lookup then falls back for the seq it asked for. A
+        refusal from the home domain stands (it fails closed); its 404 doesn't, since only the repository is asked to hold
+        every account. Either source's older chain is answered with the cached one only within ``maximum_stale_for``
+        (_unconfirmed)."""
+        repository = self._fetch_from(self.level, account_id, address, cached)
+        if not isinstance(repository, AccountChainLookup.Unavailable) or self.home_domain is None:
+            return self._unconfirmed(repository, "The repository at %s served an older chain than the one held."
+                                     % self.level.base_uri)
+        home = self.home_domain
+        answer = self._fetch_from(home, account_id, home.document_uri(account_id), None)
+        if isinstance(answer, AccountChainLookup.NotFound):
+            return AccountChainLookup.Unavailable("%s The home domain at %s has no chain for the account."
+                                                  % (repository.message, home.base_uri))
+        if isinstance(answer, AccountChainLookup.Unavailable):
+            return AccountChainLookup.Unavailable("%s %s" % (repository.message, answer.message))
+        return self._unconfirmed(answer, "%s The home domain at %s served an older chain than the one held."
+                                 % (repository.message, home.base_uri))
+
+    def _unconfirmed(self, outcome: AccountChainLookupResult, message: str) -> AccountChainLookupResult:
+        """Holds a source's older chain to the staleness limit. When _settle answered a fetch with the cached chain
+        because the source served a prefix of it, nothing confirmed the cached chain: the prefix says nothing about
+        removals past its own head. So the cached chain stands in only while it is younger than ``maximum_stale_for``,
+        as it would for a source that couldn't answer; past it the lookup is Unavailable. Any other answer passes
+        through. A chain this fetch stored, a 304 included, carries this fetch's time and is never held back."""
+        stale = self._options.maximum_stale_for
+        if isinstance(outcome, AccountChainLookup.Found) and stale is not None and self._clock() - outcome.fetched_at >= stale:
+            # Each lookup's fallback then applies the same limit to the chain cached at that moment, and says how old it is.
+            return AccountChainLookup.Unavailable(message)
+        return outcome
+
+    def _fetch_from(self, source: RepositoryLevel, account_id: str, address: str,
+                    revalidate: Optional[_CachedChain]) -> AccountChainLookupResult:
+        """Asks one source once. ``revalidate`` is the cached entry whose ETag goes in If-None-Match, or None to send
+        none; only the repository's ETags are kept, so the home domain is never sent one and its own isn't stored."""
+        from_repository = source is self.level
+        who = "The repository" if from_repository else "The home domain"
         now = self._clock()
         headers = {"Accept": "application/json"}
-        if cached is not None and cached.etag is not None:
-            headers["If-None-Match"] = cached.etag
+        if revalidate is not None and revalidate.etag is not None:
+            headers["If-None-Match"] = revalidate.etag
         deadline = time.monotonic() + self._options.fetch_timeout
         body = None
         try:
@@ -474,20 +539,22 @@ class HttpAccountChainSource:
             finally:
                 reply.close()
         except (_FetchTimeout, TimeoutError):
-            return AccountChainLookup.Unavailable("The repository at %s didn't answer within %s seconds."
-                                                  % (self.level.base_uri, self._options.fetch_timeout))
+            return AccountChainLookup.Unavailable("%s at %s didn't answer within %s seconds."
+                                                  % (who, source.base_uri, self._options.fetch_timeout))
         except (OSError, http.client.HTTPException) as error:
-            return AccountChainLookup.Unavailable("The repository at %s couldn't be reached: %s" % (self.level.base_uri, error))
+            return AccountChainLookup.Unavailable("%s at %s couldn't be reached: %s" % (who, source.base_uri, error))
 
-        if status == 304 and cached is not None:
-            return self._settle(account_id, AccountChainLookup.Found(cached.chain, cached.state, True), cached.etag, now)
+        if status == 304 and revalidate is not None:
+            return self._settle(account_id, _found_in(revalidate), revalidate.etag, now)
         if status == 404:
             # The cached chain stays as the rewind anchor: an honest repository keeps every chain it accepted.
             return AccountChainLookup.NotFound()
         if status != 200 or body is None:
-            return AccountChainLookup.Unavailable("The repository answered %s for %s." % (status, address))
+            return AccountChainLookup.Unavailable("%s answered %s for %s." % (who, status, address))
         checked = self._check(account_id, body)
-        return self._settle(account_id, checked, etag, now) if isinstance(checked, AccountChainLookup.Found) else checked
+        if isinstance(checked, AccountChainLookup.Found):
+            return self._settle(account_id, checked, etag if from_repository else None, now)
+        return checked
 
     def _replay(self, account_id: str, cached: Optional[_CachedChain], minimum_head_seq: int,
                 now: float) -> Optional[AccountChainLookupResult]:
@@ -507,10 +574,10 @@ class HttpAccountChainSource:
             return None
         if asked.miss is None:
             if cached is not None and cached.state.head_seq < minimum_head_seq:
-                return AccountChainLookup.Found(cached.chain, cached.state, True)
+                return _found_in(cached)
             return None
         if isinstance(asked.miss, AccountChainLookup.Unavailable):
-            return self._usable(cached, minimum_head_seq, asked.miss.message)
+            return self._usable(cached, minimum_head_seq, asked.miss.message, now)
         return asked.miss
 
     def _remember(self, account_id: str, asked: _Asked) -> None:
@@ -559,24 +626,29 @@ class HttpAccountChainSource:
             current = self._cache.get(account_id)
             if current is None or found.state.hash_at(current.state.head_seq) == current.state.head_hash:
                 self._store(account_id, current, _CachedChain(found.chain, found.state, etag, now, _size(found.chain)))
-                return found
+                return AccountChainLookup.Found(found.chain, found.state, found.from_cache, now)
             if current.state.hash_at(found.state.head_seq) == found.state.head_hash:
-                return AccountChainLookup.Found(current.chain, current.state, True)
+                return _found_in(current)
             return AccountChainLookup.Refused(AccountChainLookupRefusal.REWOUND, "The chain doesn't extend the one already "
                                               "verified at seq %d." % current.state.head_seq)
 
     def _fallback(self, account_id: str, minimum_head_seq: int, message: str) -> AccountChainLookupResult:
         """Answers a lookup the repository couldn't, from the chain cached now when it reaches the seq asked for. Reading
         the cache now rather than when the fetch started is defence in depth, as in _settle."""
-        return self._usable(self._cached(account_id), minimum_head_seq, message)
+        return self._usable(self._cached(account_id), minimum_head_seq, message, self._clock())
 
-    @staticmethod
-    def _usable(cached: Optional[_CachedChain], minimum_head_seq: int, message: str) -> AccountChainLookupResult:
-        """A cached chain standing in for a repository that couldn't answer: used when it reaches the seq, otherwise the
-        lookup is Unavailable with ``message`` saying why."""
-        if cached is not None and cached.state.head_seq >= minimum_head_seq:
-            return AccountChainLookup.Found(cached.chain, cached.state, True)
-        return AccountChainLookup.Unavailable(message)
+    def _usable(self, cached: Optional[_CachedChain], minimum_head_seq: int, message: str,
+                now: float) -> AccountChainLookupResult:
+        """A cached chain standing in for a source that couldn't answer: used when it reaches the seq and the repository
+        or the home domain confirmed it within ``maximum_stale_for``; otherwise the lookup is Unavailable, with
+        ``message`` saying why."""
+        if cached is None or cached.state.head_seq < minimum_head_seq:
+            return AccountChainLookup.Unavailable(message)
+        stale = self._options.maximum_stale_for
+        if stale is not None and now - cached.fetched_at >= stale:
+            return AccountChainLookup.Unavailable("%s The cached chain was last confirmed %s seconds ago, longer than "
+                                                  "maximum_stale_for (%s seconds)." % (message, _seconds(now - cached.fetched_at), _seconds(stale)))
+        return _found_in(cached)
 
     def _cached(self, account_id: str) -> Optional[_CachedChain]:
         with self._lock:
@@ -610,6 +682,30 @@ class HttpAccountChainSource:
             self._cached_bytes -= self._cache.pop(oldest).size
         self._cache[account_id] = entry
         self._cached_bytes += entry.size
+
+
+def _found_in(cached: _CachedChain) -> AccountChainLookup.Found:
+    return AccountChainLookup.Found(cached.chain, cached.state, True, cached.fetched_at)
+
+
+def _home_problem(level: RepositoryLevel, home: Optional[RepositoryLevel]) -> Optional[str]:
+    """Why a home domain can't be used with this repository, or None when it can (or there is none)."""
+    if home is None:
+        return None
+    if not isinstance(home, RepositoryLevel):
+        return "home_domain must be a RepositoryLevel."
+    problem = home.problem()
+    if problem is not None:
+        return "home_domain: " + problem
+    if home.level != level.level:
+        return "The home domain must be at the repository's level."
+    if home.base_uri == level.base_uri:
+        return "The home domain must be at another address than the repository."
+    return None
+
+
+def _seconds(value: float) -> str:
+    return "%g" % round(value, 3)
 
 
 def _check_deadline(deadline: float) -> float:
