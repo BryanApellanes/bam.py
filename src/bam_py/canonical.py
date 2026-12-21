@@ -93,6 +93,9 @@ def _ipv6_host(text: str) -> str:
         address = ipaddress.IPv6Address(text)
     except ValueError:
         raise ValueError("The audience's IPv6 address doesn't read.") from None
+    if "." in text or address.ipv4_mapped is not None or address.sixtofour is not None or address.teredo is not None:
+        # Python versions write these differently (::ffff:1.2.3.4 or ::ffff:102:304), so no one form can be signed.
+        raise ValueError("An IPv6 audience can't embed an IPv4 address; use the IPv4 address itself.")
     if text.lower() != address.compressed:
         raise ValueError("An IPv6 audience is written compressed, as RFC 5952 says: [%s]." % address.compressed)
     return "[%s]" % address.compressed
@@ -116,8 +119,10 @@ def compose(method: str, target: str, timestamp: int, nonce: str, body: bytes, v
             audience: str | None = None) -> str:
     """The text a proof signs, with no line feed at the end: version 1's seven fields, or for version 2 the version
     line, the audience (canonical_audience) and version 1's other six lines."""
-    if version not in PROOF_VERSIONS:
+    if isinstance(version, bool) or version not in PROOF_VERSIONS:
         raise ValueError("The proof version is 1 or 2.")
+    if version == 1 and audience is not None:
+        raise ValueError("A version 1 proof signs no audience.")
     if version == 2 and (audience is None or canonical_audience(audience) != audience):
         raise ValueError("A version 2 proof needs the host's canonical audience.")
     if not method or not method.strip():

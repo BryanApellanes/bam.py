@@ -67,8 +67,9 @@ def _origin_of(address: str) -> str:
         parts = urlsplit(address)
         return canonical_audience("%s://%s" % (parts.scheme, parts.netloc))
     except ValueError as error:
-        raise ValueError("The request proof audience can't be taken from %r (%s); pass proof_audience."
-                         % (address, error)) from None
+        # The address isn't repeated: it may carry user information, such as a password.
+        raise ValueError("The request proof audience can't be taken from the host address (%s); pass proof_audience."
+                         % error) from None
 
 
 def _read_json(response: Response, what: str) -> Any:
@@ -88,7 +89,8 @@ class ActorClient:
     client-signed token and /actor/token is never called.
     proof_version is the request proof version: 2 by default, which signs proof_audience, the host's origin
     as its operator configured it (RequestProofAudience); it defaults to the origin of origin. Set
-    proof_version=1 for a host that doesn't accept version 2 yet. A host in Unicode is given in its xn-- form.
+    proof_version=1 for a host that doesn't accept version 2 yet; it signs no audience, so proof_audience is refused
+    with it. A host in Unicode is given in its xn-- form.
     """
 
     def __init__(

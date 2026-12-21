@@ -242,8 +242,37 @@ class RequestProofV2Vectors(unittest.TestCase):
         for audience in (None, "https://Www.bamapps.net", "https://www.bamapps.net/"):
             with self.subTest(audience=audience), self.assertRaises(ValueError):
                 compose("GET", "/", 1790000000, "proof-nonce-0002", b"", 2, audience)
-        with self.assertRaises(ValueError):
-            compose("GET", "/", 1790000000, "proof-nonce-0002", b"", 3)
+        for version, audience in ((3, None), (True, None), (1, "https://www.bamapps.net")):
+            with self.subTest(version=version), self.assertRaises(ValueError):
+                compose("GET", "/", 1790000000, "proof-nonce-0002", b"", version, audience)
+
+    def test_refuses_an_ipv6_audience_that_embeds_ipv4(self):
+        # Python versions write these differently, so the same text can't be signed everywhere.
+        for audience in ("http://[::ffff:1.2.3.4]", "http://[::ffff:102:304]", "http://[2002:102:304::1]",
+                         "http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]", "http://[::1.2.3.4]"):
+            with self.subTest(audience=audience), self.assertRaises(ValueError):
+                canonical_audience(audience)
+        self.assertEqual(canonical_audience("http://[2001:db8::1]:8080"), "http://[2001:db8::1]:8080")
+
+    def test_produce_vectors_writes_proofs_a_version_1_host_accepts(self):
+        import importlib.util, tempfile
+        tools = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "tools", "produce_vectors.py")
+        spec = importlib.util.spec_from_file_location("produce_vectors", tools)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "produced.json")
+            module.main(path)
+            with open(path, encoding="utf-8") as handle:
+                proofs = json.load(handle)["requestProofs"]
+        caller = public_key(proofs["signingKey"])
+        self.assertEqual(len(proofs["cases"]), 3)
+        for case in proofs["cases"]:
+            with self.subTest(case=case["name"]):
+                self.assertNotIn("X-Bam-Proof-Version", case["headers"])
+                headers = {name.lower(): value for name, value in case["headers"].items()}
+                self.assertTrue(judge_proof(case["method"], case["target"], bytes.fromhex(case["bodyHex"]), headers,
+                                            caller, proofs["nowUnixSeconds"], set()))
 
 
 if __name__ == "__main__":

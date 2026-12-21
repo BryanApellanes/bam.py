@@ -46,7 +46,7 @@ def judge_proof(method, target, body, headers, public_key, now, seen_nonces, max
         return False
     try:
         der = base64.b64decode(signature, validate=True)
-        canonical = compose(method, target, int(timestamp), nonce, body, version, audience)
+        canonical = compose(method, target, int(timestamp), nonce, body, version, audience if version == 2 else None)
     except ValueError:
         return False
     if not verify(public_key, canonical.encode("utf-8"), der):

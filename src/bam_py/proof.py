@@ -20,7 +20,7 @@ class ProofSigner:
 
     version is the proof version, 2 by default (bam.protocol#112): it signs the receiving host's audience, its
     canonical origin, so a proof made for one host fails at another. audience is required for version 2 and is
-    held to canonical_audience. Version 1 signs no audience and sends no version header. The version is set
+    held to canonical_audience. Version 1 signs no audience (passing one is refused) and sends no version header. The version is set
     here and never lowered because a host's Bam-Proof-Versions answer asks."""
 
     def __init__(
@@ -33,6 +33,8 @@ class ProofSigner:
     ):
         if isinstance(version, bool) or version not in PROOF_VERSIONS:
             raise ValueError("The proof version is 1 or 2.")
+        if version == 1 and audience is not None:
+            raise ValueError("A version 1 proof signs no audience; drop it, or use version 2.")
         if version == 2:
             if audience is None:
                 raise ValueError("A version 2 proof needs the host's audience, its origin, such as https://api.example.com.")
@@ -41,7 +43,7 @@ class ProofSigner:
         self._clock = clock
         self._nonce_source = nonce_source or (lambda: secrets.token_hex(16))
         self.version = version
-        self.audience = audience if version == 2 else None
+        self.audience = audience
 
     def sign(self, method: str, target: str, body: bytes = b"") -> dict[str, str]:
         """The proof headers for a request.

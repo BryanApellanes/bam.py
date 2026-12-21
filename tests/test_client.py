@@ -184,7 +184,12 @@ class Parts(unittest.TestCase):
                     dict(audience="https://a.test/path"), dict(audience="https://bücher.example")):
             with self.subTest(bad), self.assertRaises(ValueError):
                 ProofSigner(keys, **bad)
-        self.assertIsNone(ProofSigner(keys, version=1, audience="ignored").audience)
+        with self.assertRaises(ValueError):
+            ProofSigner(keys, version=1, audience="https://a.test")
+        self.assertIsNone(ProofSigner(keys, version=1).audience)
+        with self.assertRaises(ValueError):
+            ActorClient("https://api.example.test", "ada", keys, transport=RecordingTransport([]), proof_version=1,
+                        proof_audience="https://api.example.test")
         self.assertEqual(ProofSigner(keys, audience="https://A.test:443").audience, "https://a.test")
 
     def test_the_client_signs_version_2_for_its_origin_by_default(self):
@@ -213,6 +218,9 @@ class Parts(unittest.TestCase):
         with self.assertRaises(ValueError) as unicode_host:
             ActorClient("https://bücher.example", "ada", keys, transport=transport)
         self.assertIn("proof_audience", str(unicode_host.exception))
+        with self.assertRaises(ValueError) as secret:
+            ActorClient("https://user:hunter2@api.example.test/", "ada", keys, transport=transport)
+        self.assertNotIn("hunter2", str(secret.exception))
         given = ActorClient("https://bücher.example", "ada", keys, transport=transport,
                             proof_audience="https://xn--bcher-kva.example")
         self.assertEqual(given._proofs.audience, "https://xn--bcher-kva.example")
