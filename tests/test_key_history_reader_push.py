@@ -427,6 +427,25 @@ class Renewing(unittest.TestCase):
         self.assertIn("maximum_stale_for", past.message)
         self.assertEqual(len(http.seen), 1, "the replay answered without asking")
 
+    def test_treat_a_chain_confirmed_after_now_as_stale(self):
+        # bam.protocol#280: the clock moved back, so the cached chain's age is unknown.
+        clock = ManualClock()
+        up = [True]
+
+        def route(url, headers):
+            return json_reply(document_at(9)) if up[0] else status_reply(503)
+
+        http = RoutedHttp(route)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source.lookup(ACCOUNT_ID, 9)
+        up[0] = False
+        clock.advance(-48 * 3600)
+        back = source.lookup(ACCOUNT_ID, 9)
+        self.assertIsInstance(back, AccountChainLookup.Unavailable, back)
+        self.assertIn("maximum_stale_for", back.message)
+        self.assertIn("clock moved back", back.message)
+        self.assertEqual(len(http.seen), 2, "a chain confirmed after now is not fresh, so the repository was asked")
+
 class TheHomeDomain(unittest.TestCase):
     def test_never_send_the_home_domain_the_repositorys_etag(self):
         up = [True]

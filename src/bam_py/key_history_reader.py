@@ -476,7 +476,7 @@ class HttpAccountChainSource:
         with self._lock:
             now = self._clock()
             cached = self._cache.get(account_id)
-            if cached is not None and cached.state.head_seq >= minimum_head_seq and now - cached.fetched_at < self._options.cache_for:
+            if cached is not None and cached.state.head_seq >= minimum_head_seq and _within(now, cached.fetched_at, self._options.cache_for):
                 return _found_in(cached)
             shared = self._in_flight.get(account_id)
             started = shared is None
@@ -559,7 +559,7 @@ class HttpAccountChainSource:
         stale = self._options.maximum_stale_for
         found = outcome.lookup
         if outcome.behind and isinstance(found, AccountChainLookup.Found) and stale is not None \
-                and self._clock() - found.fetched_at >= stale:
+                and not _within(self._clock(), found.fetched_at, stale):
             # Each lookup's fallback then applies the same limit to the chain cached at that moment, and says how old it is.
             return _Fetched(AccountChainLookup.Unavailable(message), True)
         return outcome
@@ -644,10 +644,10 @@ class HttpAccountChainSource:
         is Unavailable without asking, as the replay is meant to save the request (bam.protocol#279). Called under the
         lock."""
         stale = self._options.maximum_stale_for
-        if stale is not None and now - cached.fetched_at >= stale:
+        if stale is not None and not _within(now, cached.fetched_at, stale):
             return AccountChainLookup.Unavailable("The cached chain does not reach the seq asked for, and was last confirmed "
-                                                  "%s seconds ago, longer than maximum_stale_for (%s seconds)."
-                                                  % (_seconds(now - cached.fetched_at), _seconds(stale)))
+                                                  "%s, not within maximum_stale_for (%s seconds)."
+                                                  % (_confirmed(now, cached.fetched_at), _seconds(stale)))
         return _found_in(cached)
 
     def _remember(self, account_id: str, asked: _Asked) -> None:
@@ -811,9 +811,9 @@ class HttpAccountChainSource:
         if cached is None or cached.state.head_seq < minimum_head_seq:
             return AccountChainLookup.Unavailable(message)
         stale = self._options.maximum_stale_for
-        if stale is not None and now - cached.fetched_at >= stale:
-            return AccountChainLookup.Unavailable("%s The cached chain was last confirmed %s seconds ago, longer than "
-                                                  "maximum_stale_for (%s seconds)." % (message, _seconds(now - cached.fetched_at), _seconds(stale)))
+        if stale is not None and not _within(now, cached.fetched_at, stale):
+            return AccountChainLookup.Unavailable("%s The cached chain was last confirmed %s, not within "
+                                                  "maximum_stale_for (%s seconds)." % (message, _confirmed(now, cached.fetched_at), _seconds(stale)))
         return _found_in(cached)
 
     def _cached(self, account_id: str) -> Optional[_CachedChain]:
@@ -872,6 +872,20 @@ def _home_problem(level: RepositoryLevel, home: Optional[RepositoryLevel]) -> Op
     if home.base_uri == level.base_uri:
         return "The home domain must be at another address than the repository."
     return None
+
+
+def _within(now: float, at: float, limit: float) -> bool:
+    """Whether something confirmed at ``at`` is younger than ``limit`` at ``now``. A time later than ``now`` means the
+    clock moved back, so the age is unknown and it is not within any limit: a cached chain is then neither fresh nor
+    within maximum_stale_for (bam.protocol#280)."""
+    return at <= now and now - at < limit
+
+
+def _confirmed(now: float, at: float) -> str:
+    """When a cached chain was confirmed, for a message: how long ago, or that the clock now reads earlier than that."""
+    if at > now:
+        return "at a time later than the reader's clock now reads (the clock moved back), so its age is unknown"
+    return "%s seconds ago" % _seconds(now - at)
 
 
 def _seconds(value: float) -> str:
