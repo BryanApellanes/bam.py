@@ -16,7 +16,7 @@ from bam_py import (
 from chain_fixture import VectorKey, b64
 from passkey_fixture import PASSKEYS, POLICY, PUSH, PasskeyChain, RecoveryPasskey, policy_of
 
-PAIRS = 25
+PAIRS = 27
 REFUSED_CHAINS = 4
 
 

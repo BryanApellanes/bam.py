@@ -2,13 +2,15 @@
 
 ``HttpAccountChainSource`` answers "what chain does this account have?" for one level. It never trusts the
 repository: it refuses another level's or another account's document, verifies the envelopes from genesis, refuses a
-document whose head or key lines disagree with them, and never lets a chain replace one it already verified unless the
-new chain extends it.
+document whose head or key lines disagree with them, and judges every verified chain against the one it already holds
+as a domain judges a push (spec/account-key-chain.md, "Pushing a chain"; bam.protocol#252), so only a chain that
+extends it, or that a recovery passkey's settle decides for, replaces it.
 
 This mirrors bam.protocol's C# ``HttpAccountChainSource``. It is synchronous, like the rest of bam.py, and safe to
 call from several threads at once.
 """
 import http.client
+import logging
 import re
 import ssl
 import socket
@@ -20,9 +22,12 @@ from typing import Callable, Optional, Protocol, Union
 from urllib.parse import urlsplit
 
 from .account_key_chain import AccountKeyChain, AccountKeyChainVerifier, AccountKeyState, AccountKeyVerification
+from .account_key_push import AccountKeyChainPush, AccountKeyPushResult
 from .key_history import KeyHistoryError, KeyHistoryProjection, RepositoryLevel, decode_key_history
+from .webauthn import RelyingPartyPolicy
 
 _CHUNK_BYTES = 64 * 1024
+_MAXIMUM_SETTLE_ATTEMPTS = 4
 _ETAG = re.compile(r'(W/)?"[\x21\x23-\x7e\x80-\xff]*"')
 
 
@@ -108,6 +113,10 @@ class HttpAccountChainSourceOptions:
       (``Found.fetched_at``). None removes the bound, keeping a stale chain for as long as the outage lasts
       (threeheadz-tracker#62 Q13); a verifier open to the public should keep one. Default one day; it must not be
       shorter than ``cache_for``.
+    - ``relying_parties``: the relying parties whose passkeys may sign entries at this level (bam.protocol#251), such as
+      a recovery passkey's ``settle`` (bam.protocol#252). None means ``RelyingPartyPolicy.NONE``: a chain carrying any
+      passkey-signed entry is refused as Unverified, so a settled fork can't be read. A policy for another level makes
+      the source's constructor raise ValueError.
     """
 
     cache_for: float = 300.0
@@ -119,6 +128,7 @@ class HttpAccountChainSourceOptions:
     refetch_after: float = 15.0
     not_found_for: float = 60.0
     maximum_stale_for: Optional[float] = 86400.0
+    relying_parties: Optional[RelyingPartyPolicy] = None
 
     MAXIMUM_FETCH_TIMEOUT = 3600.0
     MAXIMUM_REPLAY_INTERVAL = 3600.0
@@ -147,6 +157,8 @@ class HttpAccountChainSourceOptions:
             return "refetch_after must not be negative and at most an hour."
         if not _is_number(self.not_found_for) or not 0 <= self.not_found_for <= self.MAXIMUM_REPLAY_INTERVAL:
             return "not_found_for must not be negative and at most an hour."
+        if self.relying_parties is not None and not isinstance(self.relying_parties, RelyingPartyPolicy):
+            return "relying_parties must be a RelyingPartyPolicy, or None for none."
         if self.maximum_stale_for is not None:
             if not _is_number(self.maximum_stale_for) or self.maximum_stale_for <= 0:
                 return "maximum_stale_for must be positive, or None for no bound."
@@ -350,10 +362,28 @@ class _CachedChain:
 
 @dataclass(frozen=True)
 class _Asked:
-    """When the repository was last asked about an account, and its answer when that wasn't a chain."""
+    """When the repository was last asked about an account, its answer when that wasn't a chain, and whether the chain it
+    served was behind the cached one."""
 
     at: float
     miss: Optional["AccountChainLookupResult"]
+    behind: bool = False
+
+
+@dataclass(frozen=True)
+class _Fetched:
+    """One fetch's answer, and whether it was the cached chain answering for a source that served an older one."""
+
+    lookup: "AccountChainLookupResult"
+    behind: bool = False
+
+
+@dataclass(frozen=True)
+class _Undecided:
+    """A judgement that couldn't be made; _apply answers it as Unavailable."""
+
+    message: str
+    accepted = False
 
 
 class _SharedFetch:
@@ -387,8 +417,12 @@ class HttpAccountChainSource:
     the head it was just served, and for ``not_found_for`` after a 404. These bounds are per account: a host that exposes
     lookups to anonymous callers still rate-limits them, since every new account id costs one fetch.
 
-    The cached chain is also the anchor against rewinding: a 404 keeps it, a shorter chain is answered with it, and a
-    chain that differs from it is refused as Rewound. The anchor lasts only as long as the cache entry.
+    The cached chain is also the anchor against rewinding. Every verified chain is judged against it by
+    AccountKeyChainPush.judge (spec/account-key-chain.md, "Pushing a chain"; bam.protocol#252): a chain that extends it,
+    or settles a fork with a recovery passkey listed before the fork, replaces it; a shorter chain is answered with the
+    cached one; any other chain that differs at or below the cached head (a fork nothing settles, or a removed device
+    rewriting history) is refused as Rewound. A 404 keeps the anchor. It lasts only as long as the cache entry.
+    Passkey-signed entries verify only under ``options.relying_parties``.
 
     ``http`` sends the requests (StdlibChainHttp by default). ``clock`` gives the time in seconds that the cache ages by
     (time.monotonic by default). The fetch deadline runs on time.monotonic. ``home_domain`` is the account server's copy
@@ -396,13 +430,15 @@ class HttpAccountChainSource:
     None for none. It must be at the same level, at another address, and serve documents at ``keys/{accountId}`` like the
     repository. Its answers pass the same checks and settle against the same cache, so it can't rewind a chain the
     repository served, or the other way round. Its 404 counts as unavailable (only the repository is asked to hold every
-    account), its refusals stand, and its ETags are never kept or sent. Raises ValueError when the level, the home domain
-    or the options can't be used.
+    account), its refusals stand except Malformed and TooLarge, which count as the home domain being down and are logged
+    as a warning (bam.protocol#268), and its ETags are never kept or sent. ``logger`` gets those warnings and the
+    warnings about a cached chain that stopped verifying; None uses this module's logger. Raises ValueError when the
+    level, the home domain or the options can't be used, or the relying-party policy is for another level.
     """
 
     def __init__(self, level: RepositoryLevel, options: Optional[HttpAccountChainSourceOptions] = None,
                  http: Optional[ChainHttp] = None, clock: Optional[Callable[[], float]] = None, *,
-                 home_domain: Optional[RepositoryLevel] = None):
+                 home_domain: Optional[RepositoryLevel] = None, logger: Optional[logging.Logger] = None):
         options = options or HttpAccountChainSourceOptions()
         problem = level.problem() or _home_problem(level, home_domain) or options.problem()
         if problem is not None:
@@ -412,7 +448,10 @@ class HttpAccountChainSource:
         self._options = options
         self._http = http or StdlibChainHttp()
         self._clock = clock or time.monotonic
-        self._verifier = AccountKeyChainVerifier(level.level, maximum_entries=options.maximum_entries)
+        self._verifier = AccountKeyChainVerifier(level.level, maximum_entries=options.maximum_entries,
+                                                 relying_parties=options.relying_parties)
+        self._push = AccountKeyChainPush(self._verifier)
+        self._logger = logger or logging.getLogger(__name__)
         self._projection = KeyHistoryProjection()
         self._lock = threading.Lock()
         self._cache: dict = {}
@@ -467,54 +506,66 @@ class HttpAccountChainSource:
         exception clears the slot without remembering anything and reaches every waiting lookup; the lookup that ran
         the fetch re-raises it as it is."""
         try:
-            outcome = self._fetch(account_id, address, cached)
+            fetched = self._fetch(account_id, address, cached)
         except BaseException as error:
             with self._lock:
                 self._in_flight.pop(account_id, None)
             shared.error = error
             shared.done.set()
             raise
+        outcome = fetched.lookup
         with self._lock:
             miss = None if isinstance(outcome, AccountChainLookup.Found) else outcome
-            self._remember(account_id, _Asked(self._clock(), miss))
+            self._remember(account_id, _Asked(self._clock(), miss, fetched.behind))
             self._in_flight.pop(account_id, None)
         shared.outcome = outcome
         shared.done.set()
 
-    def _fetch(self, account_id: str, address: str, cached: Optional[_CachedChain]) -> AccountChainLookupResult:
+    def _fetch(self, account_id: str, address: str, cached: Optional[_CachedChain]) -> _Fetched:
         """Asks the repository once and, when it is down and there is a home domain, the home domain once. An answer from
         neither comes back as Unavailable whatever is cached; each lookup then falls back for the seq it asked for. A
         refusal from the home domain stands (it fails closed); its 404 doesn't, since only the repository is asked to hold
-        every account. Either source's older chain is answered with the cached one only within ``maximum_stale_for``
-        (_unconfirmed)."""
+        every account; nor does a home document that doesn't read or is too large, which says nothing about the account
+        (bam.protocol#268): both are the same as the home domain being down, and the second is logged as a warning.
+        Either source's older chain is answered with the cached one only within ``maximum_stale_for`` (_unconfirmed)."""
         repository = self._fetch_from(self.level, account_id, address, cached)
-        if not isinstance(repository, AccountChainLookup.Unavailable) or self.home_domain is None:
+        if not isinstance(repository.lookup, AccountChainLookup.Unavailable) or self.home_domain is None:
             return self._unconfirmed(repository, "The repository at %s served an older chain than the one held."
                                      % self.level.base_uri)
+        down = repository.lookup.message
         home = self.home_domain
         answer = self._fetch_from(home, account_id, home.document_uri(account_id), None)
-        if isinstance(answer, AccountChainLookup.NotFound):
-            return AccountChainLookup.Unavailable("%s The home domain at %s has no chain for the account."
-                                                  % (repository.message, home.base_uri))
-        if isinstance(answer, AccountChainLookup.Unavailable):
-            return AccountChainLookup.Unavailable("%s %s" % (repository.message, answer.message))
+        lookup = answer.lookup
+        if isinstance(lookup, AccountChainLookup.NotFound):
+            return _Fetched(AccountChainLookup.Unavailable("%s The home domain at %s has no chain for the account."
+                                                           % (down, home.base_uri)))
+        if isinstance(lookup, AccountChainLookup.Unavailable):
+            return _Fetched(AccountChainLookup.Unavailable("%s %s" % (down, lookup.message)))
+        if isinstance(lookup, AccountChainLookup.Refused) and lookup.code in (AccountChainLookupRefusal.MALFORMED,
+                                                                              AccountChainLookupRefusal.TOO_LARGE):
+            self._logger.warning("The home domain at %s answered 200 for account %s with a document it can't use (%s): %s",
+                                 home.base_uri, account_id, lookup.code, lookup.message)
+            return _Fetched(AccountChainLookup.Unavailable("%s The home domain at %s served a document it can't use (%s)."
+                                                           % (down, home.base_uri, lookup.code)))
         return self._unconfirmed(answer, "%s The home domain at %s served an older chain than the one held."
-                                 % (repository.message, home.base_uri))
+                                 % (down, home.base_uri))
 
-    def _unconfirmed(self, outcome: AccountChainLookupResult, message: str) -> AccountChainLookupResult:
-        """Holds a source's older chain to the staleness limit. When _settle answered a fetch with the cached chain
-        because the source served a prefix of it, nothing confirmed the cached chain: the prefix says nothing about
-        removals past its own head. So the cached chain stands in only while it is younger than ``maximum_stale_for``,
-        as it would for a source that couldn't answer; past it the lookup is Unavailable. Any other answer passes
-        through. A chain this fetch stored, a 304 included, carries this fetch's time and is never held back."""
+    def _unconfirmed(self, outcome: _Fetched, message: str) -> _Fetched:
+        """Holds a source's older chain to the staleness limit. When _settle judged the fetched chain Behind and answered
+        with the cached chain, nothing confirmed the cached chain: a prefix says nothing about removals past its own head.
+        So the cached chain stands in only while it is younger than ``maximum_stale_for``, as it would for a source that
+        couldn't answer; past it the lookup is Unavailable. Only a Behind answer is held back: a chain this fetch stored,
+        a 304 included, is never held back, however long the fetch took."""
         stale = self._options.maximum_stale_for
-        if isinstance(outcome, AccountChainLookup.Found) and stale is not None and self._clock() - outcome.fetched_at >= stale:
+        found = outcome.lookup
+        if outcome.behind and isinstance(found, AccountChainLookup.Found) and stale is not None \
+                and self._clock() - found.fetched_at >= stale:
             # Each lookup's fallback then applies the same limit to the chain cached at that moment, and says how old it is.
-            return AccountChainLookup.Unavailable(message)
+            return _Fetched(AccountChainLookup.Unavailable(message), True)
         return outcome
 
     def _fetch_from(self, source: RepositoryLevel, account_id: str, address: str,
-                    revalidate: Optional[_CachedChain]) -> AccountChainLookupResult:
+                    revalidate: Optional[_CachedChain]) -> _Fetched:
         """Asks one source once. ``revalidate`` is the cached entry whose ETag goes in If-None-Match, or None to send
         none; only the repository's ETags are kept, so the home domain is never sent one and its own isn't stored."""
         from_repository = source is self.level
@@ -534,27 +585,27 @@ class HttpAccountChainSource:
                 if status == 200:
                     body = self._read_capped(reply, deadline)
                     if body is None:
-                        return AccountChainLookup.Refused(AccountChainLookupRefusal.TOO_LARGE,
-                                                          "The document is over %d bytes." % self._options.maximum_document_bytes)
+                        return _Fetched(AccountChainLookup.Refused(AccountChainLookupRefusal.TOO_LARGE,
+                                                                   "The document is over %d bytes." % self._options.maximum_document_bytes))
             finally:
                 reply.close()
         except (_FetchTimeout, TimeoutError):
-            return AccountChainLookup.Unavailable("%s at %s didn't answer within %s seconds."
-                                                  % (who, source.base_uri, self._options.fetch_timeout))
+            return _Fetched(AccountChainLookup.Unavailable("%s at %s didn't answer within %s seconds."
+                                                           % (who, source.base_uri, self._options.fetch_timeout)))
         except (OSError, http.client.HTTPException) as error:
-            return AccountChainLookup.Unavailable("%s at %s couldn't be reached: %s" % (who, source.base_uri, error))
+            return _Fetched(AccountChainLookup.Unavailable("%s at %s couldn't be reached: %s" % (who, source.base_uri, error)))
 
         if status == 304 and revalidate is not None:
             return self._settle(account_id, _found_in(revalidate), revalidate.etag, now)
         if status == 404:
             # The cached chain stays as the rewind anchor: an honest repository keeps every chain it accepted.
-            return AccountChainLookup.NotFound()
+            return _Fetched(AccountChainLookup.NotFound())
         if status != 200 or body is None:
-            return AccountChainLookup.Unavailable("%s answered %s for %s." % (who, status, address))
+            return _Fetched(AccountChainLookup.Unavailable("%s answered %s for %s." % (who, status, address)))
         checked = self._check(account_id, body)
         if isinstance(checked, AccountChainLookup.Found):
             return self._settle(account_id, checked, etag if from_repository else None, now)
-        return checked
+        return _Fetched(checked)
 
     def _replay(self, account_id: str, cached: Optional[_CachedChain], minimum_head_seq: int,
                 now: float) -> Optional[AccountChainLookupResult]:
@@ -562,9 +613,12 @@ class HttpAccountChainSource:
         (``not_found_for`` after a 404). After a chain, only a lookup for a seq past the cached head is replayed, with
         the cached chain (which has no entry at that seq, so nothing verifies against it). A cached chain that reaches the
         seq only gets here once it is older than ``cache_for``, and then the lookup asks, so the replay never stretches
-        ``cache_for`` (bam.protocol#261). After a refusal the same refusal is replayed, and after an error the cached chain
-        is used when it reaches the seq, as _fallback would. A clock that stepped back ends the replay. None means ask.
-        Called under the lock."""
+        ``cache_for`` (bam.protocol#261). After a chain judged Behind (a lagging source), a lookup the cached chain reaches
+        is answered from it as _unconfirmed would, without asking again, so a lagging repository costs one request per
+        interval rather than one per lookup (bam.protocol#266); the interval runs from the Behind answer, while the cached
+        chain keeps the time it was last confirmed. After a refusal the same refusal is replayed, and after an error the
+        cached chain is used when it reaches the seq, as _fallback would. A clock that stepped back ends the replay. None
+        means ask. Called under the lock."""
         asked = self._asked.get(account_id)
         if asked is None:
             return None
@@ -575,6 +629,9 @@ class HttpAccountChainSource:
         if asked.miss is None:
             if cached is not None and cached.state.head_seq < minimum_head_seq:
                 return _found_in(cached)
+            if asked.behind:
+                return self._usable(cached, minimum_head_seq, "An older chain than the one held was served %s seconds ago."
+                                    % _seconds(age), now)
             return None
         if isinstance(asked.miss, AccountChainLookup.Unavailable):
             return self._usable(cached, minimum_head_seq, asked.miss.message, now)
@@ -618,19 +675,115 @@ class HttpAccountChainSource:
                                               "The document's head or key lines disagree with its envelopes.")
         return AccountChainLookup.Found(chain, state, False)
 
-    def _settle(self, account_id: str, found: AccountChainLookup.Found, etag: Optional[str], now: float) -> AccountChainLookupResult:
-        """Decides what a verified chain does to the cache, against the entry cached now rather than the one the fetch
-        started with. Fetches for one account don't overlap (they share one request), so this is defence in depth: a
-        later change that lets them overlap still can't rewind the cache."""
-        with self._lock:
-            current = self._cache.get(account_id)
-            if current is None or found.state.hash_at(current.state.head_seq) == current.state.head_hash:
-                self._store(account_id, current, _CachedChain(found.chain, found.state, etag, now, _size(found.chain)))
-                return AccountChainLookup.Found(found.chain, found.state, found.from_cache, now)
-            if current.state.hash_at(found.state.head_seq) == found.state.head_hash:
-                return _found_in(current)
-            return AccountChainLookup.Refused(AccountChainLookupRefusal.REWOUND, "The chain doesn't extend the one already "
-                                              "verified at seq %d." % current.state.head_seq)
+    def _settle(self, account_id: str, found: AccountChainLookup.Found, etag: Optional[str], now: float) -> _Fetched:
+        """Decides what a verified chain does to the cache, by AccountKeyChainPush.judge against the entry cached now
+        rather than the one the fetch started with.
+
+        - Extended and Settled replace the cached chain, with this fetch's time and ETag.
+        - AlreadyHeld (the same chain, a 304 included) renews it: the same chain and this fetch's time, with this fetch's
+          ETag, or the cached one when this fetch has none (the home domain's are never kept), since the bytes are the
+          same.
+        - Behind is answered with the cached chain, left as it is, and marked behind for _unconfirmed and _replay.
+        - Fork and ConflictBelowHead are Rewound, and the cached chain is kept.
+
+        The cached chain is verified again first (_verifiable), on every fetch, a 304 included, so a chain that stopped
+        verifying is never renewed. judge verifies chains too, so both run outside the lock, which every account shares;
+        a fetched chain with the cached head short-cuts to AlreadyHeld without judge. The answer is applied under the
+        lock only if the cached entry is still the one it was judged against, and otherwise judged again, up to four
+        times. Fetches for one account share one request, so that doesn't happen today: it is defence in depth against a
+        later change that lets them overlap."""
+        for _ in range(_MAXIMUM_SETTLE_ATTEMPTS):
+            current = self._cached(account_id)
+            anchor = None if current is None else self._verifiable(account_id, current)
+            if anchor is None:
+                judged = self._fresh(current, found)
+            elif _same(anchor, found):
+                judged = AccountKeyPushResult.AlreadyHeld()
+            else:
+                judged = self._judge_or_undecided(anchor, found)
+            with self._lock:
+                if self._cache.get(account_id) is not current:
+                    continue
+                if anchor is not current:
+                    current = self._replace(account_id, current, anchor)
+                return self._apply(account_id, current, judged, found, etag, now)
+        return _Fetched(AccountChainLookup.Unavailable("The cached chain kept changing while the fetched one was judged."))
+
+    def _apply(self, account_id: str, current: Optional[_CachedChain], judged, found: AccountChainLookup.Found,
+               etag: Optional[str], now: float) -> _Fetched:
+        """Applies a judged answer to the cache. Called under the lock, with the entry the answer was judged against."""
+        if isinstance(judged, (AccountKeyPushResult.Extended, AccountKeyPushResult.Settled, AccountKeyPushResult.AlreadyHeld)):
+            kept = (etag if etag is not None else (current.etag if current is not None else None)) \
+                if isinstance(judged, AccountKeyPushResult.AlreadyHeld) else etag
+            self._store(account_id, current, _CachedChain(found.chain, found.state, kept, now, _size(found.chain)))
+            return _Fetched(AccountChainLookup.Found(found.chain, found.state, found.from_cache, now))
+        if isinstance(judged, AccountKeyPushResult.Behind):
+            return _Fetched(_found_in(current), True)
+        if isinstance(judged, AccountKeyPushResult.Fork):
+            return _Fetched(AccountChainLookup.Refused(
+                AccountChainLookupRefusal.REWOUND, "The chain forks from the one already verified (head %d) at seq %d, and "
+                "no settle decides it." % (current.state.head_seq, judged.fork_seq)))
+        if isinstance(judged, AccountKeyPushResult.ConflictBelowHead):
+            return _Fetched(AccountChainLookup.Refused(
+                AccountChainLookupRefusal.REWOUND, "The chain's entry at seq %d is signed by a device the chain already "
+                "verified (head %d) removed." % (judged.seq, current.state.head_seq)))
+        if isinstance(judged, AccountKeyPushResult.Refused):
+            return _Fetched(AccountChainLookup.Refused(AccountChainLookupRefusal.UNVERIFIED,
+                                                       "The chain was refused at seq %d: %s." % (judged.seq, judged.code)))
+        if isinstance(judged, _Undecided):
+            return _Fetched(AccountChainLookup.Unavailable(judged.message))
+        raise RuntimeError("Unexpected push result %s." % type(judged).__name__)
+
+    def _verifiable(self, account_id: str, cached: _CachedChain) -> Optional[_CachedChain]:
+        """The cached chain as it verifies now. It verified when it was stored, under this source's verifier, but a
+        relying-party policy can change what verifies (bam.protocol#252's repair handoff). A chain that no longer
+        verifies is cut back to the entries before the one refused, which still verify and still anchor the account; the
+        cut is logged as a warning. When genesis itself is refused nothing is left, and the fetched chain is judged as if
+        none were cached. Runs outside the lock."""
+        refused = self._verifier.verify(cached.chain)
+        if not isinstance(refused, AccountKeyVerification.Refused):
+            return cached
+        if refused.seq > 0:
+            prefix = AccountKeyChain(cached.chain.envelopes[:refused.seq])
+            verified = self._verifier.verify(prefix)
+            if isinstance(verified, AccountKeyVerification.Verified):
+                self._logger.warning("The cached chain for account %s no longer verifies at seq %d (%s); it is cut back to "
+                                     "the %d entries before it.", account_id, refused.seq, refused.code, refused.seq)
+                return _CachedChain(prefix, verified.state, None, cached.fetched_at, _size(prefix))
+        self._logger.warning("The cached chain for account %s no longer verifies at seq %d (%s), and no part of it does; it "
+                             "is dropped, and the account has no anchor until a chain verifies.",
+                             account_id, refused.seq, refused.code)
+        return None
+
+    def _fresh(self, current: Optional[_CachedChain], found: AccountChainLookup.Found):
+        """The answer when no cached chain anchors the fetched one: Extended when nothing was cached. When the cached chain
+        was dropped (see _verifiable), the fetched chain is verified first, because a 304 or a same-head answer is the
+        cached chain itself, which hasn't been checked under the verifier as it is now."""
+        if current is None:
+            return AccountKeyPushResult.Extended(found.state, 0)
+        verification = self._verifier.verify(found.chain)
+        if isinstance(verification, AccountKeyVerification.Refused):
+            return AccountKeyPushResult.Refused(verification.code, verification.seq, verification.message)
+        return AccountKeyPushResult.Extended(verification.state, 0)
+
+    def _judge_or_undecided(self, anchor: _CachedChain, found: AccountChainLookup.Found):
+        """AccountKeyChainPush.judge, which raises ValueError when the anchor doesn't verify. It just did in _verifiable,
+        so this can only happen with a verifier or policy that answers differently from one call to the next; the lookup
+        is then Unavailable and the cache is left as it is."""
+        try:
+            return self._push.judge(anchor.chain, found.chain)
+        except ValueError as error:
+            return _Undecided("The cached chain verified and then didn't, so the fetched chain couldn't be judged: %s" % error)
+
+    def _replace(self, account_id: str, current: _CachedChain, anchor: Optional[_CachedChain]) -> Optional[_CachedChain]:
+        """Puts the repaired anchor in place of the cached entry, or removes the entry when nothing of it verified.
+        Called under the lock."""
+        if anchor is not None:
+            self._store(account_id, current, anchor)
+            return anchor
+        del self._cache[account_id]
+        self._cached_bytes -= current.size
+        return None
 
     def _fallback(self, account_id: str, minimum_head_seq: int, message: str) -> AccountChainLookupResult:
         """Answers a lookup the repository couldn't, from the chain cached now when it reaches the seq asked for. Reading
@@ -682,6 +835,10 @@ class HttpAccountChainSource:
             self._cached_bytes -= self._cache.pop(oldest).size
         self._cache[account_id] = entry
         self._cached_bytes += entry.size
+
+
+def _same(cached: _CachedChain, found: AccountChainLookup.Found) -> bool:
+    return cached.state.head_seq == found.state.head_seq and cached.state.head_hash == found.state.head_hash
 
 
 def _found_in(cached: _CachedChain) -> AccountChainLookup.Found:
