@@ -170,7 +170,12 @@ class RelyingPartyPolicy:
         for entry in entries:
             if not isinstance(entry, RelyingPartyEntry) or not is_rp_id(entry.rp_id):
                 raise ValueError("Every RP id must be a lowercase DNS name.")
-            listed = tuple(entry.origins) if entry.origins is not None else ()
+            if isinstance(entry.origins, (str, bytes, bytearray)):
+                raise ValueError("%s's origins must be a list of origins, never one string." % entry.rp_id)
+            try:
+                listed = tuple(entry.origins) if entry.origins is not None else ()
+            except TypeError:
+                raise ValueError("%s's origins must be a list of origins." % entry.rp_id) from None
             if not listed or any(not isinstance(origin, str) or _is_blank(origin) for origin in listed):
                 raise ValueError("%s must have at least one origin, and no blank one." % entry.rp_id)
             if entry.rp_id in origins:

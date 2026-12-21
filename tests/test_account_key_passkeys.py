@@ -327,6 +327,9 @@ class TheRelyingPartyPolicy(unittest.TestCase):
         for level, entries in (("staging", []),
                                ("dev", [RelyingPartyEntry("WhoIAm.is", ("https://dev.whoiam.is",))]),
                                ("dev", [RelyingPartyEntry("whoiam.is", ())]),
+                               ("dev", [RelyingPartyEntry("whoiam.is", "https://dev.whoiam.is")]),
+                               ("dev", [RelyingPartyEntry("whoiam.is", b"https://dev.whoiam.is")]),
+                               ("dev", [RelyingPartyEntry("whoiam.is", 7)]),
                                ("dev", [RelyingPartyEntry("whoiam.is", (" ",))]),
                                ("dev", [RelyingPartyEntry("whoiam.is", ("https://a",)), RelyingPartyEntry("whoiam.is", ("https://b",))])):
             with self.subTest(level=level, entries=entries), self.assertRaises(ValueError):
