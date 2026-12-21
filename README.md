@@ -197,18 +197,24 @@ What a lookup does:
    one for another level or account (`WrongLevel`, `WrongAccount`), one whose envelopes don't verify
    at its level (`Unverified`), and one whose head or key lines disagree with its envelopes
    (`ProjectionDisagrees`).
-3. It keeps each verified chain for `cache_for` (5 minutes). A chain that extends the cached one
-   replaces it. A shorter chain gets the cached one back. A chain that differs from it is `Rewound`,
-   and a 404 keeps it. So a repository can hold back a removal, but can't undo one this reader has
-   seen.
+3. It keeps each verified chain for `cache_for` (5 minutes), and judges every chain it fetches against
+   the cached one as a domain judges a push (`AccountKeyChainPush`). A chain that extends the cached
+   one, or that settles a fork with a recovery passkey listed before the fork, replaces it. The same
+   chain again renews it. A shorter chain gets the cached one back. Any other chain that differs from
+   it (a fork nothing settles, or a removed device rewriting history) is `Rewound`, and a 404 keeps
+   it. So a repository can hold back a removal, but can't undo one this reader has seen. The cached
+   chain is verified again on every fetch: if part of it no longer verifies (say the relying-party
+   policy changed), it is cut back to the entries that do, and a warning is logged.
 4. When the repository can't be reached, times out or answers with any other status, it asks the
    home domain if you gave one (`home_domain=`, the account server's copy at the same level). The
-   home domain's answers pass the same checks against the same cache. Its 404 counts as
-   unavailable, and its ETags are never kept. When neither answers, the reader uses the cached chain
+   home domain's answers pass the same checks against the same cache. Its 404, and a document from
+   it that doesn't read or is too large, count as unavailable (the last two log a warning). It is
+   never sent an ETag, and its own are never kept. When neither answers, the reader uses the cached chain
    if that reaches `minimum_head_seq` and was confirmed within `maximum_stale_for` (1 day; `None`
    for no bound). Otherwise the answer is `Unavailable`. Read that as unverified, never as valid.
    A source that serves an older chain than the cached one gets the cached chain only within the
-   same limit, and every `Found` carries `fetched_at`: when its chain was last confirmed.
+   same limit, and is asked again only after `refetch_after`. Every `Found` carries `fetched_at`:
+   when its chain was last confirmed.
 5. Lookups for one account share one request while it is in flight. After the repository answers,
    the reader answers that account again without asking for `refetch_after` (15 seconds), even for
    a seq past the head it was just served, and for `not_found_for` (1 minute) after a 404. So a
@@ -252,7 +258,9 @@ result = AccountKeyChainVerifier("dev", relying_parties=policy).verify(envelopes
 
 A passkey may sign `remove-device`, `mark-compromised` and `settle` (which decides a fork when a chain is
 pushed). Its `add-device`, and `reset-devices`, are refused as `NotYetSupported` until bam.protocol#253.
-`HttpAccountChainSource` verifies without a policy for now, as the C# reader does.
+`HttpAccountChainSource` takes the level's policy as `HttpAccountChainSourceOptions(relying_parties=...)`;
+without one, a chain with any passkey-signed entry is refused as `Unverified`, so a settled fork can't be read. A
+policy for another level raises `ValueError`. Pass `logger=` to collect the reader's warnings.
 
 A domain that holds an accepted chain judges each chain pushed to it with `AccountKeyChainPush`
 (bam.protocol#252). The judge never raises for a bad push. It raises `ValueError` only when the accepted
