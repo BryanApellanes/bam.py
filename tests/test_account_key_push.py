@@ -9,6 +9,7 @@ from bam_py import (
     AccountKeyPushResult,
     AccountKeyVerification,
     RemoveDeviceOperation,
+    RemoveRecoveryOperation,
     SettleOperation,
     account_key_envelope_hash,
 )
@@ -125,6 +126,37 @@ class TheJudge(unittest.TestCase):
                 result = judge.judge(held.envelopes, pushed.envelopes)
                 self.assertEqual(type(result).__name__, verdict)
                 self.assertEqual(result.fork_seq, 4)
+
+    def test_judges_every_settle_in_one_pass(self):
+        # C#: AccountKeyChainPushShould.JudgeEverySettleInOnePass. A thief's settles don't hide the shared passkey's.
+        shared = RecoveryPasskey()
+        thief = RecoveryPasskey("account passkey stranger", salt=b"\x03" * 16, credential_id=b"\x04" * 16)
+        device_q = VectorKey("account passkey device q", PASSKEYS)
+        device_w = VectorKey("account passkey device w", PASSKEYS)
+        judge = AccountKeyChainPush(AccountKeyChainVerifier("dev", relying_parties=POLICY))
+        held = PasskeyChain().by_passkey(shared, RemoveDeviceOperation(device_w.fingerprint, "retired", None))
+        settle = SettleOperation(4, account_key_envelope_hash(held.envelopes[4]))
+        pushed = PasskeyChain().by_device(device_q, thief.listing())
+        for _ in range(5):
+            pushed.by_passkey(thief, settle)
+        self.assertEqual(actual(judge.judge(held.envelopes, pushed.envelopes)).split(" held=")[0], "Fork seq=4")
+        pushed.by_passkey(shared, settle)
+        self.assertEqual(actual(judge.judge(held.envelopes, pushed.envelopes)).split(" discarded=")[0], "Settled seq=4")
+
+    def test_a_held_settle_by_a_passkey_relisted_after_the_fork_is_not_the_first_settle(self):
+        # A stolen device removes the shared passkey and lists the same rptag and credential id with its own key (it holds
+        # the salt), then settles with it. That settle doesn't endorse the held branch.
+        shared = RecoveryPasskey()
+        clone = RecoveryPasskey("account passkey stranger")
+        device_q = VectorKey("account passkey device q", PASSKEYS)
+        device_w = VectorKey("account passkey device w", PASSKEYS)
+        judge = AccountKeyChainPush(AccountKeyChainVerifier("dev", relying_parties=POLICY))
+        held = PasskeyChain().by_device(device_q, RemoveRecoveryOperation(shared.rp_tag, shared.credential_id))
+        held.by_device(device_q, clone.listing()).by_passkey(clone, SettleOperation(4, "cd" * 32))
+        self.assertEqual(clone.rp_tag, shared.rp_tag)
+        pushed = PasskeyChain().by_passkey(shared, RemoveDeviceOperation(device_w.fingerprint, "retired", None))
+        pushed.by_passkey(shared, SettleOperation(4, account_key_envelope_hash(held.envelopes[4])))
+        self.assertEqual(actual(judge.judge(held.envelopes, pushed.envelopes)).split(" discarded=")[0], "Settled seq=4")
 
     def test_needs_a_verifier(self):
         with self.assertRaises(TypeError):
