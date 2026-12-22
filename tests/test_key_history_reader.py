@@ -78,6 +78,28 @@ class TheCache(unittest.TestCase):
         self.assertEqual(http.seen[0][1].get("Accept"), "application/json")
         self.assertNotIn("If-None-Match", http.seen[0][1])
 
+    def test_a_caller_cant_replace_a_member_of_a_shared_state(self):
+        # bam.py#31: the cached state is shared by every cache hit, so a write must not reach the next caller.
+        http = ScriptedHttp(json_reply(document_at(9)))
+        reader = source(http)
+        first = reader.lookup(ACCOUNT_ID, 0)
+        self.assertTrue(found(first, 9, False), first)
+        state = first.state
+        with self.assertRaises(AttributeError):
+            state.key_status_at = lambda fingerprint: "forged"
+        with self.assertRaises(AttributeError):
+            state.account_id = "0" * 64
+        with self.assertRaises(AttributeError):
+            state.extra = 1
+        with self.assertRaises(AttributeError):
+            del state.level
+        hit = reader.lookup(ACCOUNT_ID, 0)
+        self.assertTrue(found(hit, from_cache=True), hit)
+        self.assertIs(hit.state, state)
+        self.assertEqual(hit.state.account_id, ACCOUNT_ID)
+        self.assertEqual(hit.state.key_status_at("0" * 64).kind, AccountKeyStatusKind.UNKNOWN)
+        self.assertEqual(len(http.seen), 1)
+
     def test_fetches_when_the_cached_chain_does_not_reach_the_seq(self):
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
