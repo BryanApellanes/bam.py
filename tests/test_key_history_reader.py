@@ -300,6 +300,20 @@ class RememberedAnswers(unittest.TestCase):
         reader.lookup(ACCOUNT_ID, 9)
         self.assertEqual(len(http.seen), 2, "nor stretch it")
 
+    def test_ask_again_rather_than_replay_for_ever_when_a_clock_reads_nan(self):
+        # bam.py#36: an injected clock that reads nan leaves the age unknown, so a remembered 404 isn't replayed for ever.
+        for reading in ("now", "wall_now"):
+            with self.subTest(reading=reading):
+                clock = ManualClock()
+                http = ScriptedHttp(status_reply(404), json_reply(document_at(9)))
+                reader = source(http, clock)
+                missing = reader.lookup(ACCOUNT_ID)
+                setattr(clock, reading, float("nan"))
+                after = reader.lookup(ACCOUNT_ID)
+                self.assertIsInstance(missing, AccountChainLookup.NotFound)
+                self.assertIsInstance(after, AccountChainLookup.Found, after)
+                self.assertEqual(len(http.seen), 2)
+
     def test_end_the_replay_when_the_forward_clock_reads_earlier(self):
         # An injected forward clock that reads earlier (time.monotonic never does) leaves the age unknown, so it asks.
         clock = ManualClock()
