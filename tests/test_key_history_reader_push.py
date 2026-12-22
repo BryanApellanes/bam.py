@@ -450,8 +450,11 @@ class Renewing(unittest.TestCase):
         self.assertIn("173400 seconds ago", caught_up.message)
 
     def test_age_on_time_monotonic_and_time_time_when_no_clocks_are_given(self):
-        # bam.py#34: the defaults are what every real reader uses, so each clock is moved alone and must count.
-        for moved in ("monotonic", "time"):
+        # bam.py#34: the defaults are what every real reader uses. Each clock moved alone must count; and with the wall
+        # clock set back two days while two hours pass, the age is those two hours, which holds only when time.monotonic
+        # is the forward clock and time.time the wall clock (swapped, the forward clock would read earlier: age unknown).
+        for moved, by in (("monotonic", {"monotonic": 7200}), ("time", {"time": 7200}),
+                          ("set back", {"monotonic": 7200, "time": -48 * 3600})):
             with self.subTest(moved=moved):
                 readings = {"monotonic": 5000.25, "time": 1_798_329_600.5}
                 up = [True]
@@ -465,7 +468,8 @@ class Renewing(unittest.TestCase):
                     source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http)
                     source.lookup(ACCOUNT_ID, 9)
                     up[0] = False
-                    readings[moved] += 2 * 3600
+                    for name, seconds in by.items():
+                        readings[name] += seconds
                     stale = source.lookup(ACCOUNT_ID, 9)
                 self.assertIsInstance(stale, AccountChainLookup.Unavailable, stale)
                 self.assertIn("7200 seconds ago", stale.message)
