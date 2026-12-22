@@ -50,9 +50,9 @@ class AccountChainLookup:
     @dataclass(frozen=True)
     class Found:
         """A verified chain and its state. ``from_cache`` is True when it came from the cache, not this fetch.
-        ``fetched_at`` is when the repository or the home domain last confirmed the chain, on the source's clock
-        (time.monotonic by default): a fetch that served it or a 304 renews it; a cache hit, a fallback or an older
-        chain served instead keeps it."""
+        ``fetched_at`` is when the repository or the home domain last confirmed the chain, on the source's wall clock
+        (time.time by default), for messages and logs: a fetch that served it or a 304 renews it; a cache hit, a
+        fallback or an older chain served instead keeps it. Ages aren't measured from it (bam.protocol#283)."""
 
         chain: AccountKeyChain
         state: AccountKeyState
@@ -109,8 +109,8 @@ class HttpAccountChainSourceOptions:
     - ``maximum_stale_for``: the oldest a cached chain may be and still answer a lookup (bam.protocol#249). When the
       repository is down, or a source answers with an older chain than the cached one, a cached chain older than this
       makes the lookup Unavailable instead, so an outage or a lagging source can't keep a removed device verifying for
-      longer than this. The age counts from when the repository or the home domain last confirmed the chain
-      (``Found.fetched_at``). None removes the bound, keeping a stale chain for as long as the outage lasts
+      longer than this. The age counts from when the repository or the home domain last confirmed the chain, as every
+      age does (see HttpAccountChainSource). None removes the bound, keeping a stale chain for as long as the outage lasts
       (threeheadz-tracker#62 Q13); a verifier open to the public should keep one. Default one day; it must not be
       shorter than ``cache_for``.
     - ``relying_parties``: the relying parties whose passkeys may sign entries at this level (bam.protocol#251), such as
@@ -356,7 +356,7 @@ class _CachedChain:
     chain: AccountKeyChain
     state: AccountKeyState
     etag: Optional[str]
-    fetched_at: float
+    confirmed: "_Reading"
     size: int
 
 
@@ -365,7 +365,7 @@ class _Asked:
     """When the repository was last asked about an account, its answer when that wasn't a chain, and whether the chain it
     served was behind the cached one."""
 
-    at: float
+    at: "_Reading"
     miss: Optional["AccountChainLookupResult"]
     behind: bool = False
 
@@ -376,6 +376,7 @@ class _Fetched:
 
     lookup: "AccountChainLookupResult"
     behind: bool = False
+    confirmed: Optional["_Reading"] = None
 
 
 @dataclass(frozen=True)
@@ -424,8 +425,15 @@ class HttpAccountChainSource:
     rewriting history) is refused as Rewound. A 404 keeps the anchor. It lasts only as long as the cache entry.
     Passkey-signed entries verify only under ``options.relying_parties``.
 
-    ``http`` sends the requests (StdlibChainHttp by default). ``clock`` gives the time in seconds that the cache ages by
-    (time.monotonic by default). The fetch deadline runs on time.monotonic. ``home_domain`` is the account server's copy
+    ``http`` sends the requests (StdlibChainHttp by default). Every age (``cache_for``, ``maximum_stale_for``,
+    ``refetch_after`` and ``not_found_for``) is the larger of the time elapsed on ``clock``, a clock that only moves
+    forward (time.monotonic by default), and on ``wall_clock`` (time.time by default), counting from readings of both
+    taken together; a wall clock that reads earlier than it did counts as no time elapsed (bam.protocol#283). So setting
+    the system clock back neither stretches nor ends any of them, including after the clock catches up, and a monotonic
+    clock that stops while the machine sleeps can't hold a chain past its limit either. Setting it forward only makes the
+    source ask sooner. A ``clock`` that reads earlier than it did, which a monotonic clock never does, leaves the age
+    unknown: nothing is fresh or within a limit, and the source asks again (bam.protocol#280). The fetch deadline runs on
+    time.monotonic. ``home_domain`` is the account server's copy
     (the home domain, whoiam.is), asked only when the repository can't be reached, times out or answers with an error;
     None for none. It must be at the same level, at another address, and serve documents at ``keys/{accountId}`` like the
     repository. Its answers pass the same checks and settle against the same cache, so it can't rewind a chain the
@@ -438,7 +446,8 @@ class HttpAccountChainSource:
 
     def __init__(self, level: RepositoryLevel, options: Optional[HttpAccountChainSourceOptions] = None,
                  http: Optional[ChainHttp] = None, clock: Optional[Callable[[], float]] = None, *,
-                 home_domain: Optional[RepositoryLevel] = None, logger: Optional[logging.Logger] = None):
+                 home_domain: Optional[RepositoryLevel] = None, logger: Optional[logging.Logger] = None,
+                 wall_clock: Optional[Callable[[], float]] = None):
         options = options or HttpAccountChainSourceOptions()
         problem = level.problem() or _home_problem(level, home_domain) or options.problem()
         if problem is not None:
@@ -448,6 +457,7 @@ class HttpAccountChainSource:
         self._options = options
         self._http = http or StdlibChainHttp()
         self._clock = clock or time.monotonic
+        self._wall_clock = wall_clock or time.time
         self._verifier = AccountKeyChainVerifier(level.level, maximum_entries=options.maximum_entries,
                                                  relying_parties=options.relying_parties)
         self._push = AccountKeyChainPush(self._verifier)
@@ -465,6 +475,10 @@ class HttpAccountChainSource:
         lookup = self.lookup(account_id, minimum_head_seq)
         return lookup.chain if isinstance(lookup, AccountChainLookup.Found) else None
 
+    def _now(self) -> "_Reading":
+        """Now, on both clocks."""
+        return _Reading(self._clock(), self._wall_clock())
+
     def lookup(self, account_id: str, minimum_head_seq: int = 0) -> AccountChainLookupResult:
         """Looks an account's chain up, saying why when there is no chain to use. A Found chain may still fall short of
         minimum_head_seq when the repository's head is behind it.
@@ -474,9 +488,9 @@ class HttpAccountChainSource:
         that fetch."""
         address = self.level.document_uri(account_id)
         with self._lock:
-            now = self._clock()
+            now = self._now()
             cached = self._cache.get(account_id)
-            if cached is not None and cached.state.head_seq >= minimum_head_seq and _within(now, cached.fetched_at, self._options.cache_for):
+            if cached is not None and cached.state.head_seq >= minimum_head_seq and _within(now, cached.confirmed, self._options.cache_for):
                 return _found_in(cached)
             shared = self._in_flight.get(account_id)
             started = shared is None
@@ -516,7 +530,7 @@ class HttpAccountChainSource:
         outcome = fetched.lookup
         with self._lock:
             miss = None if isinstance(outcome, AccountChainLookup.Found) else outcome
-            self._remember(account_id, _Asked(self._clock(), miss, fetched.behind))
+            self._remember(account_id, _Asked(self._now(), miss, fetched.behind))
             self._in_flight.pop(account_id, None)
         shared.outcome = outcome
         shared.done.set()
@@ -559,7 +573,7 @@ class HttpAccountChainSource:
         stale = self._options.maximum_stale_for
         found = outcome.lookup
         if outcome.behind and isinstance(found, AccountChainLookup.Found) and stale is not None \
-                and not _within(self._clock(), found.fetched_at, stale):
+                and outcome.confirmed is not None and not _within(self._now(), outcome.confirmed, stale):
             # Each lookup's fallback then applies the same limit to the chain cached at that moment, and says how old it is.
             return _Fetched(AccountChainLookup.Unavailable(message), True)
         return outcome
@@ -570,7 +584,7 @@ class HttpAccountChainSource:
         none; only the repository's ETags are kept, so the home domain is never sent one and its own isn't stored."""
         from_repository = source is self.level
         who = "The repository" if from_repository else "The home domain"
-        now = self._clock()
+        now = self._now()
         headers = {"Accept": "application/json"}
         if revalidate is not None and revalidate.etag is not None:
             headers["If-None-Match"] = revalidate.etag
@@ -608,7 +622,7 @@ class HttpAccountChainSource:
         return _Fetched(checked)
 
     def _replay(self, account_id: str, cached: Optional[_CachedChain], minimum_head_seq: int,
-                now: float) -> Optional[AccountChainLookupResult]:
+                now: "_Reading") -> Optional[AccountChainLookupResult]:
         """Answers without asking when the repository was asked about this account within the last ``refetch_after``
         (``not_found_for`` after a 404). After a chain, only a lookup for a seq past the cached head is replayed, with
         the cached chain (which has no entry at that seq, so nothing verifies against it), held to ``maximum_stale_for``
@@ -618,14 +632,15 @@ class HttpAccountChainSource:
         is answered from it as _unconfirmed would, without asking again, so a lagging repository costs one request per
         interval rather than one per lookup (bam.protocol#266); the interval runs from the Behind answer, while the cached
         chain keeps the time it was last confirmed. After a refusal the same refusal is replayed, and after an error the
-        cached chain is used when it reaches the seq, as _fallback would. A clock that stepped back ends the replay. None
-        means ask. Called under the lock."""
+        cached chain is used when it reaches the seq, as _fallback would. The interval is an age like any other (_age):
+        setting the clock back neither ends nor stretches the replay (bam.protocol#283). None means ask. Called under the
+        lock."""
         asked = self._asked.get(account_id)
         if asked is None:
             return None
-        age = now - asked.at
+        age = _age(now, asked.at)
         interval = self._options.not_found_for if isinstance(asked.miss, AccountChainLookup.NotFound) else self._options.refetch_after
-        if age < 0 or age >= interval:
+        if age is None or age >= interval:
             return None
         if asked.miss is None:
             if cached is not None and cached.state.head_seq < minimum_head_seq:
@@ -638,16 +653,16 @@ class HttpAccountChainSource:
             return self._usable(cached, minimum_head_seq, asked.miss.message, now)
         return asked.miss
 
-    def _past_head(self, cached: _CachedChain, now: float) -> AccountChainLookupResult:
+    def _past_head(self, cached: _CachedChain, now: "_Reading") -> AccountChainLookupResult:
         """The replay's answer for a seq past the cached head: the cached chain (which has no entry at that seq), but only
         while it was confirmed within ``maximum_stale_for``, like every other answer from the cache. Past that the lookup
         is Unavailable without asking, as the replay is meant to save the request (bam.protocol#279). Called under the
         lock."""
         stale = self._options.maximum_stale_for
-        if stale is not None and not _within(now, cached.fetched_at, stale):
+        if stale is not None and not _within(now, cached.confirmed, stale):
             return AccountChainLookup.Unavailable("The cached chain does not reach the seq asked for, and was last confirmed "
                                                   "%s, not within maximum_stale_for (%s seconds)."
-                                                  % (_confirmed(now, cached.fetched_at), _seconds(stale)))
+                                                  % (_confirmed(now, cached.confirmed), _seconds(stale)))
         return _found_in(cached)
 
     def _remember(self, account_id: str, asked: _Asked) -> None:
@@ -660,7 +675,8 @@ class HttpAccountChainSource:
             return
         while self._asked:
             oldest = next(iter(self._asked.values()))
-            if asked.at - oldest.at < longest and len(self._asked) < self._options.maximum_cached_accounts:
+            age = _age(asked.at, oldest.at)
+            if age is not None and age < longest and len(self._asked) < self._options.maximum_cached_accounts:
                 break
             self._asked.popitem(last=False)
         self._asked[account_id] = asked
@@ -688,7 +704,7 @@ class HttpAccountChainSource:
                                               "The document's head or key lines disagree with its envelopes.")
         return AccountChainLookup.Found(chain, state, False)
 
-    def _settle(self, account_id: str, found: AccountChainLookup.Found, etag: Optional[str], now: float) -> _Fetched:
+    def _settle(self, account_id: str, found: AccountChainLookup.Found, etag: Optional[str], now: "_Reading") -> _Fetched:
         """Decides what a verified chain does to the cache, by AccountKeyChainPush.judge against the entry cached now
         rather than the one the fetch started with.
 
@@ -723,15 +739,15 @@ class HttpAccountChainSource:
         return _Fetched(AccountChainLookup.Unavailable("The cached chain kept changing while the fetched one was judged."))
 
     def _apply(self, account_id: str, current: Optional[_CachedChain], judged, found: AccountChainLookup.Found,
-               etag: Optional[str], now: float) -> _Fetched:
+               etag: Optional[str], now: "_Reading") -> _Fetched:
         """Applies a judged answer to the cache. Called under the lock, with the entry the answer was judged against."""
         if isinstance(judged, (AccountKeyPushResult.Extended, AccountKeyPushResult.Settled, AccountKeyPushResult.AlreadyHeld)):
             kept = (etag if etag is not None else (current.etag if current is not None else None)) \
                 if isinstance(judged, AccountKeyPushResult.AlreadyHeld) else etag
             self._store(account_id, current, _CachedChain(found.chain, found.state, kept, now, _size(found.chain)))
-            return _Fetched(AccountChainLookup.Found(found.chain, found.state, found.from_cache, now))
+            return _Fetched(AccountChainLookup.Found(found.chain, found.state, found.from_cache, now.wall))
         if isinstance(judged, AccountKeyPushResult.Behind):
-            return _Fetched(_found_in(current), True)
+            return _Fetched(_found_in(current), True, current.confirmed)
         if isinstance(judged, AccountKeyPushResult.Fork):
             return _Fetched(AccountChainLookup.Refused(
                 AccountChainLookupRefusal.REWOUND, "The chain forks from the one already verified (head %d) at seq %d, and "
@@ -762,7 +778,7 @@ class HttpAccountChainSource:
             if isinstance(verified, AccountKeyVerification.Verified):
                 self._logger.warning("The cached chain for account %s no longer verifies at seq %d (%s); it is cut back to "
                                      "the %d entries before it.", account_id, refused.seq, refused.code, refused.seq)
-                return _CachedChain(prefix, verified.state, None, cached.fetched_at, _size(prefix))
+                return _CachedChain(prefix, verified.state, None, cached.confirmed, _size(prefix))
         self._logger.warning("The cached chain for account %s no longer verifies at seq %d (%s), and no part of it does; it "
                              "is dropped, and the account has no anchor until a chain verifies.",
                              account_id, refused.seq, refused.code)
@@ -801,19 +817,19 @@ class HttpAccountChainSource:
     def _fallback(self, account_id: str, minimum_head_seq: int, message: str) -> AccountChainLookupResult:
         """Answers a lookup the repository couldn't, from the chain cached now when it reaches the seq asked for. Reading
         the cache now rather than when the fetch started is defence in depth, as in _settle."""
-        return self._usable(self._cached(account_id), minimum_head_seq, message, self._clock())
+        return self._usable(self._cached(account_id), minimum_head_seq, message, self._now())
 
     def _usable(self, cached: Optional[_CachedChain], minimum_head_seq: int, message: str,
-                now: float) -> AccountChainLookupResult:
+                now: "_Reading") -> AccountChainLookupResult:
         """A cached chain standing in for a source that couldn't answer: used when it reaches the seq and the repository
         or the home domain confirmed it within ``maximum_stale_for``; otherwise the lookup is Unavailable, with
         ``message`` saying why."""
         if cached is None or cached.state.head_seq < minimum_head_seq:
             return AccountChainLookup.Unavailable(message)
         stale = self._options.maximum_stale_for
-        if stale is not None and not _within(now, cached.fetched_at, stale):
+        if stale is not None and not _within(now, cached.confirmed, stale):
             return AccountChainLookup.Unavailable("%s The cached chain was last confirmed %s, not within "
-                                                  "maximum_stale_for (%s seconds)." % (message, _confirmed(now, cached.fetched_at), _seconds(stale)))
+                                                  "maximum_stale_for (%s seconds)." % (message, _confirmed(now, cached.confirmed), _seconds(stale)))
         return _found_in(cached)
 
     def _cached(self, account_id: str) -> Optional[_CachedChain]:
@@ -844,7 +860,7 @@ class HttpAccountChainSource:
             self._cached_bytes -= replacing.size
         while self._cache and (len(self._cache) >= self._options.maximum_cached_accounts
                                or self._cached_bytes + entry.size > self._options.maximum_cached_bytes):
-            oldest = min(self._cache, key=lambda key: self._cache[key].fetched_at)
+            oldest = min(self._cache, key=lambda key: self._cache[key].confirmed.forward)
             self._cached_bytes -= self._cache.pop(oldest).size
         self._cache[account_id] = entry
         self._cached_bytes += entry.size
@@ -855,7 +871,7 @@ def _same(cached: _CachedChain, found: AccountChainLookup.Found) -> bool:
 
 
 def _found_in(cached: _CachedChain) -> AccountChainLookup.Found:
-    return AccountChainLookup.Found(cached.chain, cached.state, True, cached.fetched_at)
+    return AccountChainLookup.Found(cached.chain, cached.state, True, cached.confirmed.wall)
 
 
 def _home_problem(level: RepositoryLevel, home: Optional[RepositoryLevel]) -> Optional[str]:
@@ -874,18 +890,38 @@ def _home_problem(level: RepositoryLevel, home: Optional[RepositoryLevel]) -> Op
     return None
 
 
-def _within(now: float, at: float, limit: float) -> bool:
-    """Whether something confirmed at ``at`` is younger than ``limit`` at ``now``. A time later than ``now`` means the
-    clock moved back, so the age is unknown and it is not within any limit: a cached chain is then neither fresh nor
-    within maximum_stale_for (bam.protocol#280)."""
-    return at <= now and now - at < limit
+@dataclass(frozen=True)
+class _Reading:
+    """One moment, read on both clocks: ``forward`` on the clock that only moves forward, ``wall`` on the wall clock."""
+
+    forward: float
+    wall: float
 
 
-def _confirmed(now: float, at: float) -> str:
-    """When a cached chain was confirmed, for a message: how long ago, or that the clock now reads earlier than that."""
-    if at > now:
+def _age(now: _Reading, at: _Reading) -> Optional[float]:
+    """How long ago ``at`` was, at ``now``: the larger of the time elapsed on the two clocks, where a wall clock that
+    reads earlier than it did at ``at`` counts as no time elapsed (bam.protocol#283). Setting the clock back then can't
+    make anything younger, and a monotonic clock that stopped while the machine slept can't either. None when the forward
+    clock reads earlier than it did, which a monotonic clock never does: the age is unknown (bam.protocol#280)."""
+    forward = now.forward - at.forward
+    if forward < 0:
+        return None
+    return max(forward, now.wall - at.wall, 0.0)
+
+
+def _within(now: _Reading, at: _Reading, limit: float) -> bool:
+    """Whether something confirmed at ``at`` is younger than ``limit`` at ``now``. An unknown age is within no limit:
+    a cached chain is then neither fresh nor within maximum_stale_for."""
+    age = _age(now, at)
+    return age is not None and age < limit
+
+
+def _confirmed(now: _Reading, at: _Reading) -> str:
+    """When a cached chain was confirmed, for a message: how long ago, or that its age is unknown."""
+    age = _age(now, at)
+    if age is None:
         return "at a time later than the reader's clock now reads (the clock moved back), so its age is unknown"
-    return "%s seconds ago" % _seconds(now - at)
+    return "%s seconds ago" % _seconds(age)
 
 
 def _seconds(value: float) -> str:

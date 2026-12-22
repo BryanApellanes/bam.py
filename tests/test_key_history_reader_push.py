@@ -130,7 +130,7 @@ def _second(branches, held, second, options):
     """Caches held, then six minutes later is served second."""
     clock = ManualClock()
     http = ScriptedHttp(json_reply(branches.document(held)), json_reply(branches.document(second)))
-    source = HttpAccountChainSource(dev_level(), options, http, clock)
+    source = HttpAccountChainSource(dev_level(), options, http, clock, wall_clock=clock.wall)
     source.lookup(branches.account)
     clock.advance(6 * MINUTES)
     return source.lookup(branches.account), clock
@@ -163,7 +163,7 @@ class Judging(unittest.TestCase):
         clock = ManualClock()
         http = ScriptedHttp(json_reply(held, '"held"'), json_reply(settled, '"settled"'), json_reply(held, '"held"'),
                             status_reply(304))
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(relying_parties=POLICY), http, clock)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(relying_parties=POLICY), http, clock, wall_clock=clock.wall)
         answers = []
         for _ in range(4):
             answers.append(source.lookup(branches.account))
@@ -199,7 +199,7 @@ class Judging(unittest.TestCase):
         policy = SwitchedPolicy(POLICY)
         clock = ManualClock()
         http = ScriptedHttp(json_reply(branches.document(branches.settled())), json_reply(branches.document(branches.held())))
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(relying_parties=policy), http, clock,
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(relying_parties=policy), http, clock, wall_clock=clock.wall,
                                         logger=warnings.logger)
         source.lookup(branches.account)
         policy.on = False
@@ -216,7 +216,7 @@ class Judging(unittest.TestCase):
         settled = branches.document(branches.settled())
         clock = ManualClock()
         http = ScriptedHttp(json_reply(settled, '"settled"'), status_reply(304), json_reply(settled, '"settled"'))
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(relying_parties=policy), http, clock,
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(relying_parties=policy), http, clock, wall_clock=clock.wall,
                                         logger=Warnings().logger)
         source.lookup(branches.account)
         policy.on = False
@@ -240,7 +240,7 @@ class Judging(unittest.TestCase):
             return json_reply(held if len(fetches) == 1 else fork)
 
         clock = ManualClock()
-        source = HttpAccountChainSource(dev_level(), None, RoutedHttp(route), clock)
+        source = HttpAccountChainSource(dev_level(), None, RoutedHttp(route), clock, wall_clock=clock.wall)
         source.lookup(branches.account)
         clock.advance(6 * MINUTES)
         entered, release = threading.Event(), threading.Event()
@@ -284,7 +284,7 @@ class Undecided(unittest.TestCase):
         warnings = Warnings()
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(9), '"a"'), status_reply(304), None)
-        source = HttpAccountChainSource(dev_level(), None, http, clock, logger=warnings.logger)
+        source = HttpAccountChainSource(dev_level(), None, http, clock, wall_clock=clock.wall, logger=warnings.logger)
         source.lookup(ACCOUNT_ID)
         source._verifier = RefusingVerifier()
         clock.advance(6 * MINUTES)
@@ -299,7 +299,7 @@ class Undecided(unittest.TestCase):
     def test_answer_unavailable_and_keep_the_cache_when_the_judge_raises(self):
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
-        source = HttpAccountChainSource(dev_level(), None, http, clock)
+        source = HttpAccountChainSource(dev_level(), None, http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID)
         clock.advance(6 * MINUTES)
 
@@ -316,7 +316,7 @@ class Undecided(unittest.TestCase):
     def test_give_up_after_four_tries_when_the_cached_chain_keeps_changing(self):
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(9)))
-        source = HttpAccountChainSource(dev_level(), None, http, clock)
+        source = HttpAccountChainSource(dev_level(), None, http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID)
         clock.advance(6 * MINUTES)
         inner = source._push
@@ -343,7 +343,7 @@ class Renewing(unittest.TestCase):
         start = clock()
         http = ScriptedHttp(json_reply(document_at(9), '"a"'), json_reply(document_at(9), '"b"'), None,
                             json_reply(document_at(9), '"c"'))
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(50 * MINUTES)
         again = source.lookup(ACCOUNT_ID, 9)
@@ -364,14 +364,14 @@ class Renewing(unittest.TestCase):
             return json_reply(document_at(9))
 
         options = HttpAccountChainSourceOptions(cache_for=5, maximum_stale_for=5, fetch_timeout=10)
-        lookup = HttpAccountChainSource(dev_level(), options, ScriptedHttp(slow), clock).lookup(ACCOUNT_ID, 9)
+        lookup = HttpAccountChainSource(dev_level(), options, ScriptedHttp(slow), clock, wall_clock=clock.wall).lookup(ACCOUNT_ID, 9)
         self.assertTrue(_found(lookup, 9, start), lookup)
 
     def test_ask_a_lagging_repository_once_per_refetch_after(self):
         clock = ManualClock()
         start = clock()
         http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7)))
-        source = HttpAccountChainSource(dev_level(), None, http, clock)
+        source = HttpAccountChainSource(dev_level(), None, http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(6 * MINUTES)
         answers = [source.lookup(ACCOUNT_ID, 9) for _ in range(50)]
@@ -386,7 +386,7 @@ class Renewing(unittest.TestCase):
     def test_hold_a_replayed_older_chain_to_maximum_stale_for(self):
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7)))
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(3590)
         behind = source.lookup(ACCOUNT_ID, 9)
@@ -402,7 +402,7 @@ class Renewing(unittest.TestCase):
         # bam.protocol#279: the seq-past-head replay is an answer from the cache too.
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7)))
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(3590)
         source.lookup(ACCOUNT_ID, 9)
@@ -416,7 +416,7 @@ class Renewing(unittest.TestCase):
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(9)))
         options = HttpAccountChainSourceOptions(cache_for=5, refetch_after=15, maximum_stale_for=10)
-        source = HttpAccountChainSource(dev_level(), options, http, clock)
+        source = HttpAccountChainSource(dev_level(), options, http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(8)
         within = source.lookup(ACCOUNT_ID, 10)
@@ -427,8 +427,9 @@ class Renewing(unittest.TestCase):
         self.assertIn("maximum_stale_for", past.message)
         self.assertEqual(len(http.seen), 1, "the replay answered without asking")
 
-    def test_treat_a_chain_confirmed_after_now_as_stale(self):
-        # bam.protocol#280: the clock moved back, so the cached chain's age is unknown.
+    def test_hold_the_chain_to_the_real_elapsed_time_after_the_clock_moves_back_and_catches_up(self):
+        # bam.protocol#283: the wall clock is set back two days, then 48h10m really pass, so it reads ten minutes past
+        # the fetch. The age is the time that really passed, so the chain is past maximum_stale_for.
         clock = ManualClock()
         up = [True]
 
@@ -436,7 +437,66 @@ class Renewing(unittest.TestCase):
             return json_reply(document_at(9)) if up[0] else status_reply(503)
 
         http = RoutedHttp(route)
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=86400), http, clock,
+                                        wall_clock=clock.wall)
+        source.lookup(ACCOUNT_ID, 9)
+        up[0] = False
+        clock.move_wall_by(-48 * 3600)
+        clock.advance(48 * 3600 + 600)
+        caught_up = source.lookup(ACCOUNT_ID, 9)
+        self.assertIsInstance(caught_up, AccountChainLookup.Unavailable, caught_up)
+        self.assertIn("173400 seconds ago", caught_up.message)
+
+    def test_go_stale_when_the_monotonic_clock_stops_while_the_machine_sleeps(self):
+        # bam.protocol#283: only the wall clock moves (two hours of sleep), so the chain is past maximum_stale_for.
+        clock = ManualClock()
+        up = [True]
+
+        def route(url, headers):
+            return json_reply(document_at(9)) if up[0] else status_reply(503)
+
+        http = RoutedHttp(route)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock,
+                                        wall_clock=clock.wall)
+        source.lookup(ACCOUNT_ID, 9)
+        up[0] = False
+        clock.move_wall_by(2 * 3600)
+        slept = source.lookup(ACCOUNT_ID, 9)
+        self.assertIsInstance(slept, AccountChainLookup.Unavailable, slept)
+        self.assertIn("7200 seconds ago", slept.message)
+        self.assertEqual(len(http.seen), 2, "past cache_for on the wall clock, the repository was asked")
+
+    def test_keep_a_fresh_chain_fresh_when_the_wall_clock_steps_back(self):
+        # bam.protocol#283: setting the clock back neither ends nor stretches cache_for.
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(9)))
+        source = HttpAccountChainSource(dev_level(), None, http, clock, wall_clock=clock.wall)
+        source.lookup(ACCOUNT_ID, 9)
+        clock.move_wall_by(-48 * 3600)
+        self.assertTrue(source.lookup(ACCOUNT_ID, 9).from_cache, "a step back doesn't end cache_for")
+        clock.advance(HttpAccountChainSourceOptions().cache_for)
+        self.assertFalse(source.lookup(ACCOUNT_ID, 9).from_cache, "nor does it stretch it")
+        self.assertEqual(len(http.seen), 2)
+
+    def test_report_when_the_chain_was_confirmed_on_the_wall_clock(self):
+        clock = ManualClock()
+        clock.move_wall_by(-1234)
+        found = HttpAccountChainSource(dev_level(), None, ScriptedHttp(json_reply(document_at(9))), clock,
+                                       wall_clock=clock.wall).lookup(ACCOUNT_ID, 9)
+        self.assertEqual(found.fetched_at, clock.wall())
+        self.assertNotEqual(found.fetched_at, clock())
+
+    def test_treat_a_chain_confirmed_after_now_as_stale(self):
+        # bam.protocol#280: the forward clock reads earlier than at the fetch (an injected clock; time.monotonic never
+        # does), so the cached chain's age is unknown.
+        clock = ManualClock()
+        up = [True]
+
+        def route(url, headers):
+            return json_reply(document_at(9)) if up[0] else status_reply(503)
+
+        http = RoutedHttp(route)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         up[0] = False
         clock.advance(-48 * 3600)
@@ -450,7 +510,7 @@ class Renewing(unittest.TestCase):
         # bam.protocol#280 through _unconfirmed: a lagging repository serves an older chain after the clock moved back.
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(9)), json_reply(document_at(7)))
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(-48 * 3600)
         behind = source.lookup(ACCOUNT_ID, 9)
@@ -468,7 +528,7 @@ class Renewing(unittest.TestCase):
             return json_reply(document_at(9))
 
         http = RoutedHttp(route)
-        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock)
+        source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(1)
         past_head = source.lookup(ACCOUNT_ID, 10)
@@ -487,7 +547,7 @@ class TheHomeDomain(unittest.TestCase):
 
         clock = ManualClock()
         http = RoutedHttp(route)
-        source = HttpAccountChainSource(dev_level(), None, http, clock, home_domain=home_level())
+        source = HttpAccountChainSource(dev_level(), None, http, clock, wall_clock=clock.wall, home_domain=home_level())
         source.lookup(ACCOUNT_ID)
         up[0] = False
         clock.advance(6 * MINUTES)
@@ -510,7 +570,7 @@ class TheHomeDomain(unittest.TestCase):
         clock = ManualClock()
         start = clock()
         http = RoutedHttp(route)
-        source = HttpAccountChainSource(dev_level(), None, http, clock, home_domain=home_level())
+        source = HttpAccountChainSource(dev_level(), None, http, clock, wall_clock=clock.wall, home_domain=home_level())
         source.lookup(ACCOUNT_ID, 9)
         clock.advance(6 * MINUTES)
         via_home = source.lookup(ACCOUNT_ID, 9)
@@ -531,7 +591,7 @@ class TheHomeDomain(unittest.TestCase):
                 return json_reply(b"<html>maintenance</html>")
             return json_reply(document_at(9)) if up[0] else None
 
-        cached = HttpAccountChainSource(dev_level(), None, RoutedHttp(with_cache), clock, home_domain=home_level(),
+        cached = HttpAccountChainSource(dev_level(), None, RoutedHttp(with_cache), clock, wall_clock=clock.wall, home_domain=home_level(),
                                         logger=warnings.logger)
         cached.lookup(ACCOUNT_ID)
         up[0] = False
@@ -540,11 +600,11 @@ class TheHomeDomain(unittest.TestCase):
 
         too_large = RoutedHttp(lambda url, headers: FakeReply(200, bytes(2048)) if to_home(url) else None)
         small = HttpAccountChainSourceOptions(maximum_document_bytes=1024, maximum_cached_bytes=1024)
-        too_large_no_cache = HttpAccountChainSource(dev_level(), small, too_large, clock, home_domain=home_level(),
+        too_large_no_cache = HttpAccountChainSource(dev_level(), small, too_large, clock, wall_clock=clock.wall, home_domain=home_level(),
                                                     logger=warnings.logger).lookup(ACCOUNT_ID)
 
         everywhere = RoutedHttp(lambda url, headers: json_reply(b"<html>maintenance</html>"))
-        from_repository = HttpAccountChainSource(dev_level(), None, everywhere, clock, home_domain=home_level(),
+        from_repository = HttpAccountChainSource(dev_level(), None, everywhere, clock, wall_clock=clock.wall, home_domain=home_level(),
                                                  logger=warnings.logger).lookup(ACCOUNT_ID)
 
         self.assertTrue(_found(malformed_with_cache, 9, start), malformed_with_cache)

@@ -87,10 +87,10 @@ class TheVectorDocuments(unittest.TestCase):
 
     def test_the_forked_document_is_valid_alone_and_rewound_once_head_9_is_cached(self):
         clock = ManualClock()
-        alone = HttpAccountChainSource(dev_level(), http=ScriptedHttp(json_reply(forked_document())), clock=clock).lookup(ACCOUNT_ID)
+        alone = HttpAccountChainSource(dev_level(), http=ScriptedHttp(json_reply(forked_document())), clock=clock, wall_clock=clock.wall).lookup(ACCOUNT_ID)
         self.assertIsInstance(alone, AccountChainLookup.Found)
         self.assertEqual(alone.state.head_seq, 7)
-        source = HttpAccountChainSource(dev_level(), http=ScriptedHttp(json_reply(document_at(9)), json_reply(forked_document())), clock=clock)
+        source = HttpAccountChainSource(dev_level(), http=ScriptedHttp(json_reply(document_at(9)), json_reply(forked_document())), clock=clock, wall_clock=clock.wall)
         source.lookup(ACCOUNT_ID)
         clock.advance(360)
         forked = source.lookup(ACCOUNT_ID)

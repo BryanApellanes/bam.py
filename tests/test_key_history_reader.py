@@ -47,11 +47,13 @@ NOT_FOUND_FOR = HttpAccountChainSourceOptions().not_found_for
 
 
 def source(http, clock=None, options=None):
-    return HttpAccountChainSource(dev_level(), options, http, clock or ManualClock())
+    clock = clock or ManualClock()
+    return HttpAccountChainSource(dev_level(), options, http, clock, wall_clock=clock.wall)
 
 
 def source_with_home(http, clock=None, options=None):
-    return HttpAccountChainSource(dev_level(), options, http, clock or ManualClock(), home_domain=home_level())
+    clock = clock or ManualClock()
+    return HttpAccountChainSource(dev_level(), options, http, clock, home_domain=home_level(), wall_clock=clock.wall)
 
 
 HOUR = HttpAccountChainSourceOptions(maximum_stale_for=3600)
@@ -285,7 +287,21 @@ class RememberedAnswers(unittest.TestCase):
         self.assertEqual(len(http.seen), 2)
         self.assertEqual(len(uncached_http.seen), 2)
 
-    def test_end_the_replay_when_the_clock_steps_back(self):
+    def test_keep_the_replay_to_its_interval_when_the_wall_clock_steps_back(self):
+        # bam.protocol#283: the replay neither ends nor stretches when the clock is set back.
+        clock = ManualClock()
+        http = ScriptedHttp(json_reply(document_at(7)), json_reply(document_at(7)))
+        reader = source(http, clock)
+        reader.lookup(ACCOUNT_ID)
+        clock.move_wall_by(-3600)
+        reader.lookup(ACCOUNT_ID, 9)
+        self.assertEqual(len(http.seen), 1, "the step back didn't end the replay")
+        clock.advance(REFETCH_AFTER)
+        reader.lookup(ACCOUNT_ID, 9)
+        self.assertEqual(len(http.seen), 2, "nor stretch it")
+
+    def test_end_the_replay_when_the_forward_clock_reads_earlier(self):
+        # An injected forward clock that reads earlier (time.monotonic never does) leaves the age unknown, so it asks.
         clock = ManualClock()
         http = ScriptedHttp(json_reply(document_at(7)))
         reader = source(http, clock)
@@ -908,7 +924,7 @@ class TheStandardLibraryLayer(unittest.TestCase):
 
         layer = Switching()
         layer.cut = False
-        reader = HttpAccountChainSource(RepositoryLevel("dev", self.origin + "/", ()), None, layer, clock)
+        reader = HttpAccountChainSource(RepositoryLevel("dev", self.origin + "/", ()), None, layer, clock, wall_clock=clock.wall)
         self.assertTrue(found(reader.lookup(ACCOUNT_ID), 9, False))
         clock.advance(6 * MINUTES)
         layer.cut = True
