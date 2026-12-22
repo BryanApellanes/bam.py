@@ -102,16 +102,26 @@ class VectorKey:
 
 
 class ManualClock:
-    """A clock the tests move by hand."""
+    """Two clocks the tests move by hand: calling it reads the one that only moves forward, ``wall`` reads the wall
+    clock. ``advance`` moves both, as time passing does; ``move_wall_by`` moves only the wall clock, as setting the
+    system clock does, or as a machine sleeping does to a monotonic clock that stops while it sleeps."""
 
     def __init__(self, now=1_798_329_600.0):
         self.now = now
+        self.wall_now = now
 
     def __call__(self):
         return self.now
 
+    def wall(self):
+        return self.wall_now
+
     def advance(self, seconds):
         self.now += seconds
+        self.wall_now += seconds
+
+    def move_wall_by(self, seconds):
+        self.wall_now += seconds
 
 
 class FakeReply:
