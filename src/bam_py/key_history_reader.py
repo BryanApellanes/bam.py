@@ -11,6 +11,7 @@ call from several threads at once.
 """
 import http.client
 import logging
+import math
 import re
 import ssl
 import socket
@@ -573,7 +574,7 @@ class HttpAccountChainSource:
         stale = self._options.maximum_stale_for
         found = outcome.lookup
         if outcome.behind and isinstance(found, AccountChainLookup.Found) and stale is not None \
-                and outcome.confirmed is not None and not _within(self._now(), outcome.confirmed, stale):
+                and not _within(self._now(), outcome.confirmed, stale):
             # Each lookup's fallback then applies the same limit to the chain cached at that moment, and says how old it is.
             return _Fetched(AccountChainLookup.Unavailable(message), True)
         return outcome
@@ -898,18 +899,23 @@ class _Reading:
     wall: float
 
 
-def _age(now: _Reading, at: _Reading) -> Optional[float]:
+def _age(now: _Reading, at: Optional[_Reading]) -> Optional[float]:
     """How long ago ``at`` was, at ``now``: the larger of the time elapsed on the two clocks, where a wall clock that
     reads earlier than it did at ``at`` counts as no time elapsed (bam.protocol#283). Setting the clock back then can't
     make anything younger, and a monotonic clock that stopped while the machine slept can't either. None when the forward
-    clock reads earlier than it did, which a monotonic clock never does: the age is unknown (bam.protocol#280)."""
-    forward = now.forward - at.forward
-    if forward < 0:
+    clock reads earlier than it did, which a monotonic clock never does: the age is unknown (bam.protocol#280). None too
+    when ``at`` is missing, or either clock reads a value that isn't a finite number (nan from an injected clock): nothing
+    is then fresh, within a limit or replayed, and the source asks again (bam.py#36)."""
+    if at is None:
         return None
-    return max(forward, now.wall - at.wall, 0.0)
+    forward = now.forward - at.forward
+    wall = now.wall - at.wall
+    if not math.isfinite(forward) or not math.isfinite(wall) or forward < 0:
+        return None
+    return max(forward, wall, 0.0)
 
 
-def _within(now: _Reading, at: _Reading, limit: float) -> bool:
+def _within(now: _Reading, at: Optional[_Reading], limit: float) -> bool:
     """Whether something confirmed at ``at`` is younger than ``limit`` at ``now``. An unknown age is within no limit:
     a cached chain is then neither fresh nor within maximum_stale_for."""
     age = _age(now, at)
