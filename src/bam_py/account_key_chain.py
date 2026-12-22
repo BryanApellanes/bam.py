@@ -201,17 +201,39 @@ class _KeyRecord:
 
 
 class AccountKeyState:
-    """What a verified chain says at its head. Built by the verifier; read-only to everyone else."""
+    """What a verified chain says at its head. Built by the verifier; read-only to everyone else.
+
+    A state can be shared (the key history reader hands its cached one to every cache hit), so it refuses attribute
+    assignment and deletion, and a caller can't replace a method or a field for the next caller by ordinary
+    assignment (bam.py#31). This guards against mistakes, not hostile code: ``object.__setattr__`` and ``__dict__``
+    still get through, as they do for any Python object. The verifier folds entries into its private collections,
+    never by assigning attributes."""
+
+    account_id: str
+    level: str
+    _keys: dict
+    _devices: dict
+    _recoveries: dict
+    _links: dict
+    _hashes: list
+    _listed: dict
 
     def __init__(self, account_id: str, level: str):
-        self.account_id = account_id
-        self.level = level
-        self._keys: dict = {}
-        self._devices: dict = {}
-        self._recoveries: dict = {}
-        self._links: dict = {}
-        self._hashes: list = []
-        self._listed: dict = {}
+        set_field = object.__setattr__
+        set_field(self, "account_id", account_id)
+        set_field(self, "level", level)
+        set_field(self, "_keys", {})
+        set_field(self, "_devices", {})
+        set_field(self, "_recoveries", {})
+        set_field(self, "_links", {})
+        set_field(self, "_hashes", [])
+        set_field(self, "_listed", {})
+
+    def __setattr__(self, name: str, value) -> None:
+        raise AttributeError("An AccountKeyState is read-only; %s can't be assigned (bam.py#31)." % name)
+
+    def __delattr__(self, name: str) -> None:
+        raise AttributeError("An AccountKeyState is read-only; %s can't be deleted (bam.py#31)." % name)
 
     @property
     def head_seq(self) -> int:
