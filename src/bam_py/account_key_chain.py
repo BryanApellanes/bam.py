@@ -204,8 +204,19 @@ class AccountKeyState:
     """What a verified chain says at its head. Built by the verifier; read-only to everyone else.
 
     A state can be shared (the key history reader hands its cached one to every cache hit), so it refuses attribute
-    assignment and deletion: a caller can't replace a method or a field for the next caller (bam.py#31). The verifier
-    folds entries into its private collections, never by assigning attributes."""
+    assignment and deletion, and a caller can't replace a method or a field for the next caller by ordinary
+    assignment (bam.py#31). This guards against mistakes, not hostile code: ``object.__setattr__`` and ``__dict__``
+    still get through, as they do for any Python object. The verifier folds entries into its private collections,
+    never by assigning attributes."""
+
+    account_id: str
+    level: str
+    _keys: dict
+    _devices: dict
+    _recoveries: dict
+    _links: dict
+    _hashes: list
+    _listed: dict
 
     def __init__(self, account_id: str, level: str):
         set_field = object.__setattr__
