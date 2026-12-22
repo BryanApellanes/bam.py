@@ -481,10 +481,16 @@ class Renewing(unittest.TestCase):
     def test_report_when_the_chain_was_confirmed_on_the_wall_clock(self):
         clock = ManualClock()
         clock.move_wall_by(-1234)
-        found = HttpAccountChainSource(dev_level(), None, ScriptedHttp(json_reply(document_at(9))), clock,
-                                       wall_clock=clock.wall).lookup(ACCOUNT_ID, 9)
-        self.assertEqual(found.fetched_at, clock.wall())
+        source = HttpAccountChainSource(dev_level(), None, ScriptedHttp(json_reply(document_at(9))), clock,
+                                        wall_clock=clock.wall)
+        found = source.lookup(ACCOUNT_ID, 9)
+        confirmed = clock.wall()
+        self.assertEqual(found.fetched_at, confirmed)
         self.assertNotEqual(found.fetched_at, clock())
+        clock.advance(1)
+        cached = source.lookup(ACCOUNT_ID, 9)
+        self.assertTrue(cached.from_cache)
+        self.assertEqual(cached.fetched_at, confirmed, "a cache hit reports the wall time the chain was confirmed")
 
     def test_treat_a_chain_confirmed_after_now_as_stale(self):
         # bam.protocol#280: the forward clock reads earlier than at the fetch (an injected clock; time.monotonic never
