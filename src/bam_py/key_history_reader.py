@@ -904,8 +904,8 @@ def _age(now: _Reading, at: Optional[_Reading]) -> Optional[float]:
     reads earlier than it did at ``at`` counts as no time elapsed (bam.protocol#283). Setting the clock back then can't
     make anything younger, and a monotonic clock that stopped while the machine slept can't either. None when the forward
     clock reads earlier than it did, which a monotonic clock never does: the age is unknown (bam.protocol#280). None too
-    when ``at`` is missing, or either clock reads a value that isn't a finite number (nan from an injected clock): nothing
-    is then fresh, within a limit or replayed, and the source asks again (bam.py#36)."""
+    when ``at`` is missing, or either clock reads a value that isn't a finite number (nan, inf or -inf from an injected
+    clock): nothing is then fresh, within a limit or replayed, and the source asks again (bam.py#36, bam.py#38)."""
     if at is None:
         return None
     forward = now.forward - at.forward
@@ -923,10 +923,12 @@ def _within(now: _Reading, at: Optional[_Reading], limit: float) -> bool:
 
 
 def _confirmed(now: _Reading, at: _Reading) -> str:
-    """When a cached chain was confirmed, for a message: how long ago, or that its age is unknown."""
+    """When a cached chain was confirmed, for a message: how long ago, or that its age is unknown, because a clock moved
+    back or read a value that isn't a finite number (see ``_age``)."""
     age = _age(now, at)
     if age is None:
-        return "at a time later than the reader's clock now reads (the clock moved back), so its age is unknown"
+        # The age is unknown for more than one reason (bam.py#38): name every cause.
+        return "at a time the reader can't measure an age from (a clock moved back or read no number), so its age is unknown"
     return "%s seconds ago" % _seconds(age)
 
 
