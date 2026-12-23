@@ -904,8 +904,8 @@ def _age(now: _Reading, at: Optional[_Reading]) -> Optional[float]:
     reads earlier than it did at ``at`` counts as no time elapsed (bam.protocol#283). Setting the clock back then can't
     make anything younger, and a monotonic clock that stopped while the machine slept can't either. None when the forward
     clock reads earlier than it did, which a monotonic clock never does: the age is unknown (bam.protocol#280). None too
-    when ``at`` is missing, or either clock reads a value that isn't a finite number (nan from an injected clock): nothing
-    is then fresh, within a limit or replayed, and the source asks again (bam.py#36)."""
+    when ``at`` is missing, or either clock reads a value that isn't a finite number (nan, inf or -inf from an injected
+    clock): nothing is then fresh, within a limit or replayed, and the source asks again (bam.py#36, bam.py#38)."""
     if at is None:
         return None
     forward = now.forward - at.forward
