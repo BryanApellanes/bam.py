@@ -59,6 +59,27 @@ def source_with_home(http, clock=None, options=None):
 HOUR = HttpAccountChainSourceOptions(maximum_stale_for=3600)
 
 
+_NO_READING = object()
+
+
+class _RaisingClock(ManualClock):
+    """A ManualClock whose next forward reading raises ``raise_next``, or returns ``read_next``, once, when it is set."""
+
+    def __init__(self):
+        super().__init__()
+        self.raise_next = None
+        self.read_next = _NO_READING
+
+    def __call__(self):
+        error, self.raise_next = self.raise_next, None
+        if error is not None:
+            raise error
+        reading, self.read_next = self.read_next, _NO_READING
+        if reading is not _NO_READING:
+            return reading
+        return super().__call__()
+
+
 def found(lookup, head_seq=None, from_cache=None):
     return (isinstance(lookup, AccountChainLookup.Found)
             and (head_seq is None or lookup.state.head_seq == head_seq)
@@ -236,6 +257,61 @@ class SharedFetches(unittest.TestCase):
             # The slot was cleared and nothing remembered, so the next lookup asks.
             self.assertTrue(found(third.get(), 9, False))
         self.assertEqual(http.arrived, 2)
+
+    def test_clear_the_slot_and_wake_the_waiters_when_the_clock_raises_after_the_fetch(self):
+        # bam.py#39: an injected clock that raises when the answer's time is read is a failed fetch like any other.
+        with watching_joins() as joins:
+            clock = _RaisingClock()
+            http = GatedHttp()
+            reader = source(http, clock)
+            first = Background(lambda: reader.lookup(ACCOUNT_ID))
+            http.wait_for_request()
+            second = Background(lambda: reader.lookup(ACCOUNT_ID))
+            joins.wait_for_join(1)
+            # Nothing reads the clock between the request and the answer's time, so the next reading is that one.
+            clock.raise_next = RuntimeError("the clock broke")
+            http.answer(0, json_reply(document_at(9)))
+            with self.assertRaisesRegex(RuntimeError, "the clock broke"):
+                first.get()
+            with self.assertRaisesRegex(RuntimeError, "the clock broke",
+                                        msg="the waiting lookup gets the error rather than blocking"):
+                second.get()
+            # The fetch cached the verified chain before the clock raised, so ask past its head: a lookup that still
+            # joined the failed fetch's slot would block here instead of asking.
+            third = Background(lambda: reader.lookup(ACCOUNT_ID, 10))
+            http.wait_for_request()
+            http.answer(1, json_reply(document_at(9)))
+            self.assertTrue(found(third.get(), 9, False))
+        self.assertEqual(http.arrived, 2)
+
+    def test_clear_the_slot_and_wake_the_waiters_when_remembering_the_answer_raises(self):
+        # bam.py#39 review: a clock reading that isn't a number passes the read, then makes remembering the answer raise
+        # when it is compared with another account's remembered answer. That is a failed fetch too.
+        other = ACCOUNT_ID[::-1]
+        with watching_joins() as joins:
+            clock = _RaisingClock()
+            http = GatedHttp()
+            reader = source(http, clock)
+            seed = Background(lambda: reader.lookup(other))
+            http.wait_for_request()
+            http.answer(0, status_reply(404))
+            self.assertIsInstance(seed.get(), AccountChainLookup.NotFound)
+            first = Background(lambda: reader.lookup(ACCOUNT_ID))
+            http.wait_for_request()
+            second = Background(lambda: reader.lookup(ACCOUNT_ID))
+            joins.wait_for_join(1)
+            clock.read_next = None
+            http.answer(1, status_reply(404))
+            with self.assertRaises(TypeError):
+                first.get()
+            with self.assertRaises(TypeError, msg="the waiting lookup gets the error rather than blocking"):
+                second.get()
+            self.assertNotIn(ACCOUNT_ID, reader._in_flight)
+            third = Background(lambda: reader.lookup(ACCOUNT_ID))
+            http.wait_for_request()
+            http.answer(2, json_reply(document_at(9)))
+            self.assertTrue(found(third.get(), 9, False))
+        self.assertEqual(http.arrived, 3)
 
     def test_hand_an_interrupt_to_the_waiters_as_a_runtime_error(self):
         with watching_joins() as joins:
