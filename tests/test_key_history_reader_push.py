@@ -542,6 +542,28 @@ class Renewing(unittest.TestCase):
         self.assertIn("clock moved back", past_head.message)
         self.assertEqual(len(http.seen), 1, "the replay answered without asking")
 
+    def test_say_a_clock_read_no_number_when_a_reading_is_not_finite(self):
+        # bam.py#38: an age is also unknown when a clock reads nan or infinity, and the message says so.
+        for reading in ("now", "wall_now"):
+            for value in (float("nan"), float("inf")):
+                with self.subTest(reading=reading, value=value):
+                    clock = ManualClock()
+                    up = [True]
+
+                    def route(url, headers):
+                        return json_reply(document_at(9)) if up[0] else status_reply(503)
+
+                    http = RoutedHttp(route)
+                    source = HttpAccountChainSource(dev_level(), HttpAccountChainSourceOptions(maximum_stale_for=3600), http, clock, wall_clock=clock.wall)
+                    source.lookup(ACCOUNT_ID, 9)
+                    up[0] = False
+                    setattr(clock, reading, value)
+                    unmeasured = source.lookup(ACCOUNT_ID, 9)
+                    self.assertIsInstance(unmeasured, AccountChainLookup.Unavailable, unmeasured)
+                    self.assertIn("maximum_stale_for", unmeasured.message)
+                    self.assertIn("read no number", unmeasured.message)
+                    self.assertEqual(len(http.seen), 2, "an unmeasurable age is not fresh, so the repository was asked")
+
 class TheHomeDomain(unittest.TestCase):
     def test_never_send_the_home_domain_the_repositorys_etag(self):
         up = [True]

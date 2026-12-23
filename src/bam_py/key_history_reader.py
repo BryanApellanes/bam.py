@@ -923,10 +923,12 @@ def _within(now: _Reading, at: Optional[_Reading], limit: float) -> bool:
 
 
 def _confirmed(now: _Reading, at: _Reading) -> str:
-    """When a cached chain was confirmed, for a message: how long ago, or that its age is unknown."""
+    """When a cached chain was confirmed, for a message: how long ago, or that its age is unknown, because a clock moved
+    back or read a value that isn't a finite number (see ``_age``)."""
     age = _age(now, at)
     if age is None:
-        return "at a time later than the reader's clock now reads (the clock moved back), so its age is unknown"
+        # The age is unknown for more than one reason (bam.py#38): name every cause.
+        return "at a time the reader can't measure an age from (a clock moved back or read no number), so its age is unknown"
     return "%s seconds ago" % _seconds(age)
 
 
