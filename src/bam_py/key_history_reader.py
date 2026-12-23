@@ -519,19 +519,21 @@ class HttpAccountChainSource:
         """Runs the one fetch the lookups for an account share, then, under the lock, remembers its answer and clears the
         in-flight slot in one step, so a lookup that arrives afterwards replays the answer instead of fetching again. An
         exception clears the slot without remembering anything and reaches every waiting lookup; the lookup that ran
-        the fetch re-raises it as it is."""
+        the fetch re-raises it as it is. That includes an injected clock that raises when the answer's time is read
+        (bam.py#39), which would otherwise leave the slot set and the waiting lookups blocked."""
         try:
             fetched = self._fetch(account_id, address, cached)
+            outcome = fetched.lookup
+            miss = None if isinstance(outcome, AccountChainLookup.Found) else outcome
+            asked = _Asked(self._now(), miss, fetched.behind)
         except BaseException as error:
             with self._lock:
                 self._in_flight.pop(account_id, None)
             shared.error = error
             shared.done.set()
             raise
-        outcome = fetched.lookup
         with self._lock:
-            miss = None if isinstance(outcome, AccountChainLookup.Found) else outcome
-            self._remember(account_id, _Asked(self._now(), miss, fetched.behind))
+            self._remember(account_id, asked)
             self._in_flight.pop(account_id, None)
         shared.outcome = outcome
         shared.done.set()
