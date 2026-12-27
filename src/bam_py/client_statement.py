@@ -98,10 +98,15 @@ class ClientStatement:
 
 @dataclass(frozen=True)
 class ListChange:
-    """The client had last accepted another list for this host, service and language."""
+    """The client had last accepted another list for this host, service and language: from_list is that list and
+    to_list the new one (the shared vectors' "from" and "to"; from is a Python keyword)."""
 
-    previous: str
-    current: str
+    from_list: str
+    to_list: str
+
+    def as_dict(self) -> dict:
+        """{"from": ..., "to": ...}, as the shared vectors write it."""
+        return {"from": self.from_list, "to": self.to_list}
 
 
 @dataclass(frozen=True)

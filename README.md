@@ -144,7 +144,8 @@ order = sample.GetOrder(number=42)                                     # a sampl
   older than the newest statement already accepted for that host, service, language and list, unless its body is the
   same one.
 - **A change of list is reported, not refused.** When you had last accepted another list for the same host and
-  service, `verified.list_change` names both, and the remembered time for a list you haven't seen starts fresh.
+  service, `verified.list_change` names both (`from_list` and `to_list`; `as_dict()` gives `{"from", "to"}`), and
+  the remembered time for a list you haven't seen starts fresh.
 - **The remembered times live beside the pin**, per host, service, language and list. `pins.remove(audience)`, or
   deleting the host's entry from the file, removes the pin and resets them: the next statement from that host is
   then judged as a first contact. Changing a host's pins keeps them.
@@ -154,7 +155,7 @@ order = sample.GetOrder(number=42)                                     # a sampl
 - **Calls** go through `ActorClient.invoke` with `Format: "bam-wire/1"`. A refusal is `BamError` with the host's
   status and reason. A 200 without `Bam-Wire-Format: bam-wire/1` raises `OperationOutcomeUnknown`: the operation may
   have run, so it isn't retried.
-- **Values**: enums are `str` enums, flags lists of names, `decimal` is `decimal.Decimal` (a float is refused),
+- **Values**: enums are `str` enums, flags lists of single-bit names in declaration order (zero is `[]`), `decimal` is `decimal.Decimal` (a float is refused),
   64-bit and wider integers are `int` (sent as text, range-checked), and dates are `datetime`, `date` and `time`.
   Python keeps six digits of a second, so a seventh from .NET is dropped.
 

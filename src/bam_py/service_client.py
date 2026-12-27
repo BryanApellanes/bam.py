@@ -61,8 +61,9 @@ _DECLARED_KINDS = ("object", "enum", "flags")
 # Attributes of a built client that an operation can't take.
 _RESERVED = frozenset(("types", "description", "verified", "self"))
 
-_INTEGER_TEXT = re.compile(r"-?(0|[1-9][0-9]*)")
-_DECIMAL_TEXT = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+# Number text as .NET's invariant ToString writes it: an optional -, no +, no leading zeros, no exponent.
+_INTEGER_TEXT = re.compile(r"0|-?[1-9][0-9]*")
+_DECIMAL_TEXT = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?")
 _DATE = r"([0-9]{4})-([0-9]{2})-([0-9]{2})"
 _TIME = r"([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\.([0-9]{1,7}))?"
 _DATE_TIME = re.compile(_DATE + "T" + _TIME + r"(Z|[+-][0-9]{2}:[0-9]{2})?")
@@ -211,9 +212,10 @@ def _check_identifier(operation: OperationDescription, service: str) -> None:
                 % (operation.name, simple_name, method, service, operation.name))
 
 
-def read_service_description(body: bytes) -> ServiceDescription:
-    """Reads and checks a description's bytes. Raises ServiceDescriptionRefused. Used by verify_service_description
-    after the statement check; it is not a way to build a client."""
+def read_service_description(body: bytes, service: str | None = None) -> ServiceDescription:
+    """Reads and checks a description's bytes; with service, its name must be that service (reason name). Raises
+    ServiceDescriptionRefused. Used by verify_service_description after the statement check; it is not a way to build
+    a client."""
     if body.startswith(b"\xef\xbb\xbf"):
         _refuse("malformed", "The description starts with a byte-order mark.")
 
@@ -247,7 +249,10 @@ def read_service_description(body: bytes) -> ServiceDescription:
     transports = tuple(_string(entry, "A transport") for entry in _list(document.get("transports"), "transports"))
     if "http" not in transports:
         _refuse("kind", "A web service description lists the http transport.")
-    service = _string(document.get("name"), "The service name")
+    name = _string(document.get("name"), "The service name")
+    if service is not None and name != service:
+        _refuse("name", "The description is for %s, not %s." % (name, service))
+    service = name
 
     declared = []
     for index, entry in enumerate(_list(document.get("types"), "types")):
@@ -348,9 +353,7 @@ def verify_service_description(body: bytes, header: str | None, service: str, au
     description itself. Raises ClientStatementRefused or ServiceDescriptionRefused."""
     check = verify_client_statement(header, body, StatementExpectation(audience, service, "json", expected_list),
                                     host_keys, pins, time.time() if now is None else now)
-    description = read_service_description(body)
-    if description.name != service:
-        _refuse("name", "The description is for %s, not %s." % (description.name, service))
+    description = read_service_description(body, service)
     return VerifiedServiceDescription(description, body, check, _token=_VERIFIED)
 
 
@@ -421,11 +424,13 @@ class _Codec:
                 raise _wire_error(path, "is one of %s." % ", ".join(declaration.values))
             return name
         if kind == "flags":
+            # Single-bit names in declaration order; the zero value is [].
             declaration = self._declared[reference.type]
             if isinstance(value, str) or not isinstance(value, (list, tuple, set, frozenset)) \
                     or not all(isinstance(item, str) and item in declaration.values for item in value):
                 raise _wire_error(path, "is a list of names from %s." % ", ".join(declaration.values))
-            return list(value)
+            chosen = set(value)
+            return [name for name in declaration.values if name in chosen]
         if kind == "object":
             return self._encode_object(reference.type, value, path)
         return self._encode_primitive(reference.type, value, path)
@@ -513,9 +518,10 @@ class _Codec:
             return self._classes[reference.type](value)
         if kind == "flags":
             values = self._declared[reference.type].values
-            if not isinstance(value, list) or not all(isinstance(item, str) and item in values for item in value):
-                raise _wire_error(path, "is not a list of values of %s." % reference.type)
-            return list(value)
+            if not isinstance(value, list) or not all(isinstance(item, str) and item in values for item in value) \
+                    or len(set(value)) != len(value):
+                raise _wire_error(path, "is not a list of distinct values of %s." % reference.type)
+            return [name for name in values if name in value]
         if kind == "object":
             if not isinstance(value, dict):
                 raise _wire_error(path, "is not an object.")

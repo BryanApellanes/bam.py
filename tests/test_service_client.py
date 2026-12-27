@@ -120,11 +120,16 @@ class StatementVectors(unittest.TestCase):
             pins = pins_for(sequence["client"]["pinnedFingerprints"])
             for index, step in enumerate(sequence["steps"]):
                 with self.subTest(sequence["name"], step=index):
-                    client = dict(sequence["client"], expectedList=step["expectedList"])
-                    run = lambda: verify_client_statement(step["header"], body_of(step), expectation(client),
-                                                          ALL_SPKI, pins, step["nowUnixSeconds"])
+                    asked = StatementExpectation(sequence["client"]["configuredAudience"], step["askedService"],
+                                                 step["askedLanguage"], step["expectedList"])
+                    run = lambda: verify_client_statement(step["header"], body_of(step), asked, ALL_SPKI, pins,
+                                                          step["nowUnixSeconds"])
                     if step["expect"] == "accepted":
-                        run()
+                        check = run()
+                        self.assertEqual(check.key_fingerprint, KEYS[step["signingKey"]]["fingerprint"])
+                        self.assertEqual(check.list, step["reportedList"])
+                        self.assertEqual(None if check.list_change is None else check.list_change.as_dict(),
+                                         step["listChange"])
                     else:
                         with self.assertRaises(ClientStatementRefused) as refused:
                             run()
@@ -163,12 +168,17 @@ class DescriptionVectors(unittest.TestCase):
                 body = base64.b64decode(entry["bodyBase64"])
                 import hashlib
                 self.assertEqual(hashlib.sha256(body).hexdigest(), entry["sha256"])
-                description = read_service_description(body)
-                self.assertEqual(description.name, SERVICE)
+                description = read_service_description(body, SERVICE)
+                expected = entry.get("description") or DOCUMENTS["served"]["description"]
                 self.assertEqual([operation.name for operation in description.operations],
-                                 [operation["name"] for operation in entry["description"]["operations"]])
+                                 [operation["name"] for operation in expected["operations"]])
                 self.assertEqual(sorted(declared.name for declared in description.types),
-                                 sorted(declared["name"] for declared in entry["description"]["types"]))
+                                 sorted(declared["name"] for declared in expected["types"]))
+
+    def test_served_spaced_is_the_served_object_as_other_bytes(self):
+        spaced = base64.b64decode(DOCUMENTS["servedSpaced"]["bodyBase64"])
+        self.assertNotEqual(spaced, BODIES["served"])
+        self.assertEqual(read_service_description(spaced), read_service_description(BODIES["served"]))
 
     def test_served_body_is_the_body_the_statements_sign(self):
         self.assertEqual(base64.b64decode(DOCUMENTS["served"]["bodyBase64"]), BODIES["served"])
@@ -203,6 +213,8 @@ class DescriptionVectors(unittest.TestCase):
         settings = DESCRIPTIONS["refusedStatementClient"]
         self.assertTrue(DESCRIPTIONS["refused"])
         for entry in DESCRIPTIONS["refused"]:
+            if "py" not in entry["languages"]:
+                continue
             with self.subTest(entry["name"]):
                 body = base64.b64decode(entry["bodyBase64"])
                 pins = pins_for(settings["pinnedFingerprints"])
@@ -216,6 +228,28 @@ class DescriptionVectors(unittest.TestCase):
                                                settings["expectedList"], settings["nowUnixSeconds"])
                 self.assertEqual(refused.exception.reason, entry["reason"])
 
+    def test_descriptions_refused_by_other_languages_only(self):
+        """then and constructor are refused by bam.js only, and Python accepts them. __proto__ is also bam.js's
+        refusal in the vectors, but Python refuses it too: names with a leading underscore are kept for Python."""
+        settings = DESCRIPTIONS["refusedStatementClient"]
+        served = {operation["name"] for operation in DOCUMENTS["served"]["description"]["operations"]}
+        others = [entry for entry in DESCRIPTIONS["refused"] if "py" not in entry["languages"]]
+        self.assertTrue(others)
+        for entry in others:
+            with self.subTest(entry["name"]):
+                body = base64.b64decode(entry["bodyBase64"])
+                verify = lambda: verify_service_description(body, entry["statement"], SERVICE, AUDIENCE, ALL_SPKI,
+                                                            pins_for(settings["pinnedFingerprints"]), None,
+                                                            settings["nowUnixSeconds"])
+                extra = next(operation["name"] for operation in json.loads(body)["operations"]
+                             if operation["name"] not in served)
+                if extra.startswith("_"):
+                    with self.assertRaises(ServiceDescriptionRefused) as refused:
+                        verify()
+                    self.assertEqual(refused.exception.reason, "identifier")
+                else:
+                    self.assertTrue(callable(getattr(create_service_client(actor(), verify()), extra)))
+
     def test_a_peer_description_says_peer_clients_are_not_supported_yet(self):
         entry = next(entry for entry in DESCRIPTIONS["refused"] if entry["reason"] == "kind")
         with self.assertRaises(ServiceDescriptionRefused) as refused:
@@ -228,7 +262,7 @@ class DescriptionVectors(unittest.TestCase):
         with self.assertRaises(ServiceDescriptionRefused) as refused:
             verify_service_description(body, statement_header(body, NOW), SERVICE, AUDIENCE, ALL_SPKI,
                                        pins_for([HOST["fingerprint"]]), now=NOW)
-        self.assertIn(refused.exception.reason, ("name", "operation-identifier"))
+        self.assertEqual(refused.exception.reason, "name")
 
     def test_malformed_descriptions_are_refused(self):
         served = DOCUMENTS["served"]["description"]
@@ -254,7 +288,7 @@ class DescriptionVectors(unittest.TestCase):
 # --- A stand-in host for the call path ------------------------------------------------------------------------------
 
 ORDER = {
-    "id": "o-1", "number": "9007199254740993", "status": "Shipped", "flags": ["Gift", "Express"],
+    "id": "o-1", "number": "9007199254740993", "ledgerKey": "340282366920938463463374607431768211455", "status": "Shipped", "flags": ["Gift", "Express"],
     "shipTo": {"line1": "1 Main St", "line2": None, "city": "Contoso", "postalCode": "98000"},
     "billTo": None,
     "lines": [{"sku": "A-1", "quantity": 2, "unitPrice": "12.50"}],
@@ -316,6 +350,7 @@ class CallPath(unittest.TestCase):
         self.assertIn("X-Bam-Body-Signature", headers)  # the request proof the actor client signs
         self.assertIsInstance(order, sample.types.Order)
         self.assertEqual(order.number, 9007199254740993)
+        self.assertEqual(order.ledgerKey, 2 ** 128 - 1)
         self.assertIs(order.status, sample.types.OrderStatus.Shipped)
         self.assertEqual(order.flags, ["Gift", "Express"])
         self.assertEqual(order.lines[0].unitPrice, Decimal("12.50"))
@@ -336,12 +371,12 @@ class CallPath(unittest.TestCase):
         sample.PlaceOrder(types.Address("1 Main St", None, "Contoso", "98000"),
                           [types.OrderLine("A-1", 2, Decimal("12.50")), {"sku": "B", "quantity": 1,
                                                                          "unitPrice": Decimal("0.1")}],
-                          ["Gift"], None)
+                          ["Express", "Gift", "Gift"], None)
         self.assertEqual(host.invokes()[-1]["Arguments"], {
             "shipTo": {"line1": "1 Main St", "line2": None, "city": "Contoso", "postalCode": "98000"},
             "lines": [{"sku": "A-1", "quantity": 2, "unitPrice": "12.50"}, {"sku": "B", "quantity": 1,
                                                                             "unitPrice": "0.1"}],
-            "flags": ["Gift"], "note": None})
+            "flags": ["Gift", "Express"], "note": None})
         orders = sample.ListOrders(status=types.OrderStatus.Pending, limit=5)
         self.assertEqual(host.invokes()[-1]["Arguments"], {"status": "Pending", "limit": 5})
         self.assertEqual([order.number for order in orders], [9007199254740993])
@@ -388,6 +423,19 @@ class CallPath(unittest.TestCase):
                     sample.Echo("hi")
                 self.assertIn("may have run", str(unknown.exception))
                 self.assertEqual(len(host.invokes()), 1)
+
+    def test_flags_are_single_bit_names_in_declaration_order(self):
+        for flags, expected in (([], []), (["Express", "Gift"], ["Gift", "Express"])):
+            with self.subTest(flags):
+                _, sample = built_client(StandInClientsHost(reply=lambda e, flags=flags: (
+                    200, {"bam-wire-format": "bam-wire/1"}, json.dumps(dict(ORDER, flags=flags)).encode())))
+                self.assertEqual(sample.GetOrder(1).flags, expected)
+        for flags in (["Gift", "Gift"], ["None"], [1]):
+            with self.subTest(flags):
+                _, sample = built_client(StandInClientsHost(reply=lambda e, flags=flags: (
+                    200, {"bam-wire-format": "bam-wire/1"}, json.dumps(dict(ORDER, flags=flags)).encode())))
+                with self.assertRaises(WireValueError):
+                    sample.GetOrder(1)
 
     def test_a_result_that_does_not_fit_the_description_is_refused(self):
         bad = dict(ORDER, number=9007199254740993)  # a JSON number, not text
@@ -494,11 +542,12 @@ class ListChanges(unittest.TestCase):
         # Older than the Execute statement and another body: check 6 starts fresh for Read.
         changed = self.verify(pins, BODIES["previous"], NOW - 100, "Read")
         self.assertEqual(changed.list, "Read")
-        self.assertEqual((changed.list_change.previous, changed.list_change.current), ("Execute", "Read"))
+        self.assertEqual((changed.list_change.from_list, changed.list_change.to_list), ("Execute", "Read"))
+        self.assertEqual(changed.list_change.as_dict(), {"from": "Execute", "to": "Read"})
         again = self.verify(pins, BODIES["previous"], NOW - 100, "Read")
         self.assertIsNone(again.list_change)
         back = self.verify(pins, BODIES["served"], NOW, "Execute")
-        self.assertEqual((back.list_change.previous, back.list_change.current), ("Read", "Execute"))
+        self.assertEqual((back.list_change.from_list, back.list_change.to_list), ("Read", "Execute"))
 
     def test_the_change_is_per_host_service_and_language(self):
         pins = pins_for([HOST["fingerprint"]])
@@ -627,7 +676,7 @@ class WireValues(unittest.TestCase):
             self.sent("TakeLong", 1, 1)
         with self.assertRaises(WireValueError):
             self.sent("TakeUint128", 1, "-1")
-        for bad in ("+1", "01", "1.0", " 1", "١"):
+        for bad in ("+1", "01", "-0", "1.0", "1e3", " 1", "\u0661", ""):
             with self.subTest(bad), self.assertRaises(WireValueError):
                 self.sent("TakeUlong", 1, bad)
         with self.assertRaises(WireValueError):
@@ -637,6 +686,10 @@ class WireValues(unittest.TestCase):
         self.assertEqual(self.sent("TakeDecimal", Decimal("79228162514264337593543950335"), "0.10"),
                          ("79228162514264337593543950335", Decimal("0.10")))
         self.assertEqual(self.sent("TakeDecimal", Decimal("1E+3"), "1")[0], "1000")
+        for wire in ("00.5", "1e3", "1E+3", "+1", ".5", "1."):
+            with self.subTest(wire), self.assertRaises(WireValueError):
+                self.sent("TakeDecimal", Decimal(1), wire)
+        self.assertEqual(self.sent("TakeDecimal", Decimal("-0.5"), "-12.50"), ("-0.5", Decimal("-12.50")))
         for bad in (0.1, Decimal("NaN"), "0.1"):
             with self.subTest(bad), self.assertRaises(WireValueError):
                 self.sent("TakeDecimal", bad)
