@@ -1051,7 +1051,357 @@
     },
     {
       "name": "servedSpaced",
-      "why": "The served description as other bytes: indented, format first, a trailing newline and \"\\u0045cho\" for \"Echo\". It parses to the same object as served, and its own hash is what its statement signs.",
+      "description": {
+        "name": "SampleService",
+        "kind": "web",
+        "transports": [
+          "http"
+        ],
+        "operations": [
+          {
+            "name": "Echo",
+            "operationIdentifier": "Bam.Sample.SampleService+Echo, Bam.Sample",
+            "access": "Read",
+            "proof": "not-required",
+            "parameters": [
+              {
+                "name": "message",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": false
+                }
+              }
+            ],
+            "returns": {
+              "kind": "primitive",
+              "type": "string",
+              "nullable": false
+            }
+          },
+          {
+            "name": "GetOrder",
+            "operationIdentifier": "Bam.Sample.SampleService+GetOrder, Bam.Sample",
+            "access": "Read",
+            "proof": "not-required",
+            "parameters": [
+              {
+                "name": "number",
+                "type": {
+                  "kind": "primitive",
+                  "type": "long",
+                  "nullable": false
+                }
+              }
+            ],
+            "returns": {
+              "kind": "object",
+              "type": "Order",
+              "nullable": true
+            }
+          },
+          {
+            "name": "ListOrders",
+            "operationIdentifier": "Bam.Sample.SampleService+ListOrders, Bam.Sample",
+            "access": "Read",
+            "proof": "not-required",
+            "parameters": [
+              {
+                "name": "status",
+                "type": {
+                  "kind": "enum",
+                  "type": "OrderStatus",
+                  "nullable": true
+                }
+              },
+              {
+                "name": "limit",
+                "type": {
+                  "kind": "primitive",
+                  "type": "int",
+                  "nullable": false
+                }
+              }
+            ],
+            "returns": {
+              "kind": "array",
+              "nullable": false,
+              "element": {
+                "kind": "object",
+                "type": "Order",
+                "nullable": false
+              }
+            }
+          },
+          {
+            "name": "MarkShipped",
+            "operationIdentifier": "Bam.Sample.SampleService+MarkShipped, Bam.Sample",
+            "access": "Execute",
+            "proof": "required",
+            "parameters": [
+              {
+                "name": "number",
+                "type": {
+                  "kind": "primitive",
+                  "type": "long",
+                  "nullable": false
+                }
+              }
+            ],
+            "returns": null
+          },
+          {
+            "name": "PlaceOrder",
+            "operationIdentifier": "Bam.Sample.SampleService+PlaceOrder, Bam.Sample",
+            "access": "Execute",
+            "proof": "required",
+            "parameters": [
+              {
+                "name": "shipTo",
+                "type": {
+                  "kind": "object",
+                  "type": "Address",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "lines",
+                "type": {
+                  "kind": "array",
+                  "nullable": false,
+                  "element": {
+                    "kind": "object",
+                    "type": "OrderLine",
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "name": "flags",
+                "type": {
+                  "kind": "flags",
+                  "type": "OrderFlags",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "note",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            ],
+            "returns": {
+              "kind": "object",
+              "type": "Order",
+              "nullable": false
+            }
+          }
+        ],
+        "types": [
+          {
+            "name": "Address",
+            "kind": "object",
+            "members": [
+              {
+                "name": "line1",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "line2",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": true
+                }
+              },
+              {
+                "name": "city",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "postalCode",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": false
+                }
+              }
+            ]
+          },
+          {
+            "name": "Order",
+            "kind": "object",
+            "members": [
+              {
+                "name": "id",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "number",
+                "type": {
+                  "kind": "primitive",
+                  "type": "long",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "ledgerKey",
+                "type": {
+                  "kind": "primitive",
+                  "type": "uint128",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "status",
+                "type": {
+                  "kind": "enum",
+                  "type": "OrderStatus",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "flags",
+                "type": {
+                  "kind": "flags",
+                  "type": "OrderFlags",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "shipTo",
+                "type": {
+                  "kind": "object",
+                  "type": "Address",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "billTo",
+                "type": {
+                  "kind": "object",
+                  "type": "Address",
+                  "nullable": true
+                }
+              },
+              {
+                "name": "lines",
+                "type": {
+                  "kind": "array",
+                  "nullable": false,
+                  "element": {
+                    "kind": "object",
+                    "type": "OrderLine",
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "name": "placedAt",
+                "type": {
+                  "kind": "primitive",
+                  "type": "dateTimeOffset",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "shippedAt",
+                "type": {
+                  "kind": "primitive",
+                  "type": "dateTimeOffset",
+                  "nullable": true
+                }
+              },
+              {
+                "name": "tags",
+                "type": {
+                  "kind": "map",
+                  "nullable": false,
+                  "value": {
+                    "kind": "primitive",
+                    "type": "string",
+                    "nullable": false
+                  }
+                }
+              },
+              {
+                "name": "note",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            ]
+          },
+          {
+            "name": "OrderFlags",
+            "kind": "flags",
+            "values": [
+              "Gift",
+              "Express"
+            ]
+          },
+          {
+            "name": "OrderLine",
+            "kind": "object",
+            "members": [
+              {
+                "name": "sku",
+                "type": {
+                  "kind": "primitive",
+                  "type": "string",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "quantity",
+                "type": {
+                  "kind": "primitive",
+                  "type": "int",
+                  "nullable": false
+                }
+              },
+              {
+                "name": "unitPrice",
+                "type": {
+                  "kind": "primitive",
+                  "type": "decimal",
+                  "nullable": false
+                }
+              }
+            ]
+          },
+          {
+            "name": "OrderStatus",
+            "kind": "enum",
+            "values": [
+              "Pending",
+              "Shipped",
+              "Cancelled"
+            ]
+          }
+        ],
+        "format": "bam-service-description/1",
+        "wireFormat": "bam-wire/1",
+        "proofRequiredAtOrAbove": "Execute"
+      },
+      "why": "The served description as other bytes: indented, format first, a trailing newline and \"\\u0045cho\" for \"Echo\". It parses to the same object as served, and its own hash is what its statement signs. Its description object is served's.",
       "bodyBase64": "ewogICJmb3JtYXQiOiAiYmFtLXNlcnZpY2UtZGVzY3JpcHRpb24vMSIsCiAgIm5hbWUiOiAiU2FtcGxlU2VydmljZSIsCiAgImtpbmQiOiAid2ViIiwKICAidHJhbnNwb3J0cyI6IFsKICAgICJodHRwIgogIF0sCiAgIm9wZXJhdGlvbnMiOiBbCiAgICB7CiAgICAgICJuYW1lIjogIlx1MDA0NWNobyIsCiAgICAgICJvcGVyYXRpb25JZGVudGlmaWVyIjogIkJhbS5TYW1wbGUuU2FtcGxlU2VydmljZStFY2hvLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJSZWFkIiwKICAgICAgInByb29mIjogIm5vdC1yZXF1aXJlZCIsCiAgICAgICJwYXJhbWV0ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogIm1lc3NhZ2UiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogInN0cmluZyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdLAogICAgICAicmV0dXJucyI6IHsKICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICJ0eXBlIjogInN0cmluZyIsCiAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgfQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiR2V0T3JkZXIiLAogICAgICAib3BlcmF0aW9uSWRlbnRpZmllciI6ICJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLAogICAgICAiYWNjZXNzIjogIlJlYWQiLAogICAgICAicHJvb2YiOiAibm90LXJlcXVpcmVkIiwKICAgICAgInBhcmFtZXRlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibnVtYmVyIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJsb25nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgIF0sCiAgICAgICJyZXR1cm5zIjogewogICAgICAgICJraW5kIjogIm9iamVjdCIsCiAgICAgICAgInR5cGUiOiAiT3JkZXIiLAogICAgICAgICJudWxsYWJsZSI6IHRydWUKICAgICAgfQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiTGlzdE9yZGVycyIsCiAgICAgICJvcGVyYXRpb25JZGVudGlmaWVyIjogIkJhbS5TYW1wbGUuU2FtcGxlU2VydmljZStMaXN0T3JkZXJzLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJSZWFkIiwKICAgICAgInByb29mIjogIm5vdC1yZXF1aXJlZCIsCiAgICAgICJwYXJhbWV0ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogInN0YXR1cyIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAiZW51bSIsCiAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyU3RhdHVzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogdHJ1ZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibGltaXQiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImludCIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdLAogICAgICAicmV0dXJucyI6IHsKICAgICAgICAia2luZCI6ICJhcnJheSIsCiAgICAgICAgIm51bGxhYmxlIjogZmFsc2UsCiAgICAgICAgImVsZW1lbnQiOiB7CiAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgInR5cGUiOiAiT3JkZXIiLAogICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICB9CiAgICAgIH0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogIk1hcmtTaGlwcGVkIiwKICAgICAgIm9wZXJhdGlvbklkZW50aWZpZXIiOiAiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJFeGVjdXRlIiwKICAgICAgInByb29mIjogInJlcXVpcmVkIiwKICAgICAgInBhcmFtZXRlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibnVtYmVyIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJsb25nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgIF0sCiAgICAgICJyZXR1cm5zIjogbnVsbAogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiUGxhY2VPcmRlciIsCiAgICAgICJvcGVyYXRpb25JZGVudGlmaWVyIjogIkJhbS5TYW1wbGUuU2FtcGxlU2VydmljZStQbGFjZU9yZGVyLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJFeGVjdXRlIiwKICAgICAgInByb29mIjogInJlcXVpcmVkIiwKICAgICAgInBhcmFtZXRlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAic2hpcFRvIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAidHlwZSI6ICJBZGRyZXNzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImxpbmVzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJhcnJheSIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlLAogICAgICAgICAgICAiZWxlbWVudCI6IHsKICAgICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyTGluZSIsCiAgICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgICAgfQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAiZmxhZ3MiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogImZsYWdzIiwKICAgICAgICAgICAgInR5cGUiOiAiT3JkZXJGbGFncyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJub3RlIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdLAogICAgICAicmV0dXJucyI6IHsKICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICJ0eXBlIjogIk9yZGVyIiwKICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICB9CiAgICB9CiAgXSwKICAidHlwZXMiOiBbCiAgICB7CiAgICAgICJuYW1lIjogIkFkZHJlc3MiLAogICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAibWVtYmVycyI6IFsKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJsaW5lMSIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAicHJpbWl0aXZlIiwKICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImxpbmUyIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJjaXR5IiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAicG9zdGFsQ29kZSIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAicHJpbWl0aXZlIiwKICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgIF0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogIk9yZGVyIiwKICAgICAgImtpbmQiOiAib2JqZWN0IiwKICAgICAgIm1lbWJlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAiaWQiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogInN0cmluZyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJudW1iZXIiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImxvbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibGVkZ2VyS2V5IiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJ1aW50MTI4IiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogInN0YXR1cyIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAiZW51bSIsCiAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyU3RhdHVzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImZsYWdzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJmbGFncyIsCiAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyRmxhZ3MiLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAic2hpcFRvIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAidHlwZSI6ICJBZGRyZXNzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImJpbGxUbyIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAib2JqZWN0IiwKICAgICAgICAgICAgInR5cGUiOiAiQWRkcmVzcyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IHRydWUKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImxpbmVzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJhcnJheSIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlLAogICAgICAgICAgICAiZWxlbWVudCI6IHsKICAgICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyTGluZSIsCiAgICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgICAgfQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAicGxhY2VkQXQiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImRhdGVUaW1lT2Zmc2V0IiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogInNoaXBwZWRBdCIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAicHJpbWl0aXZlIiwKICAgICAgICAgICAgInR5cGUiOiAiZGF0ZVRpbWVPZmZzZXQiLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJ0YWdzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJtYXAiLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZSwKICAgICAgICAgICAgInZhbHVlIjogewogICAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgICB9CiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJub3RlIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdCiAgICB9LAogICAgewogICAgICAibmFtZSI6ICJPcmRlckZsYWdzIiwKICAgICAgImtpbmQiOiAiZmxhZ3MiLAogICAgICAidmFsdWVzIjogWwogICAgICAgICJHaWZ0IiwKICAgICAgICAiRXhwcmVzcyIKICAgICAgXQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiT3JkZXJMaW5lIiwKICAgICAgImtpbmQiOiAib2JqZWN0IiwKICAgICAgIm1lbWJlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAic2t1IiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAicXVhbnRpdHkiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImludCIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJ1bml0UHJpY2UiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImRlY2ltYWwiLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0KICAgICAgXQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiT3JkZXJTdGF0dXMiLAogICAgICAia2luZCI6ICJlbnVtIiwKICAgICAgInZhbHVlcyI6IFsKICAgICAgICAiUGVuZGluZyIsCiAgICAgICAgIlNoaXBwZWQiLAogICAgICAgICJDYW5jZWxsZWQiCiAgICAgIF0KICAgIH0KICBdLAogICJ3aXJlRm9ybWF0IjogImJhbS13aXJlLzEiLAogICJwcm9vZlJlcXVpcmVkQXRPckFib3ZlIjogIkV4ZWN1dGUiCn0K",
       "sha256": "806b7232dd9971f9536d5e3d108c83f46917739d794131ea34fe8785bf3b17a2"
     }
@@ -1137,7 +1487,7 @@
     },
     {
       "name": "an operation named __proto__",
-      "why": "bam.js refuses names such as then, constructor and __proto__ (design: Deferred to the stories). Other languages refuse per their IdentifierPolicy.",
+      "why": "bam.js refuses names such as then, constructor and __proto__ (design: Deferred to the stories). Only bam.js must refuse it; the other languages accept it.",
       "bodyBase64": "eyJuYW1lIjoiU2FtcGxlU2VydmljZSIsImtpbmQiOiJ3ZWIiLCJ0cmFuc3BvcnRzIjpbImh0dHAiXSwib3BlcmF0aW9ucyI6W3sibmFtZSI6IkVjaG8iLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK0VjaG8sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJHZXRPcmRlciIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlciIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiTGlzdE9yZGVycyIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrTGlzdE9yZGVycywgQmFtLlNhbXBsZSIsImFjY2VzcyI6IlJlYWQiLCJwcm9vZiI6Im5vdC1yZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW1pdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXIiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiTWFya1NoaXBwZWQiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwiYWNjZXNzIjoiRXhlY3V0ZSIsInByb29mIjoicmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOm51bGx9LHsibmFtZSI6IlBsYWNlT3JkZXIiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK1BsYWNlT3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJFeGVjdXRlIiwicHJvb2YiOiJyZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzaGlwVG8iLCJ0eXBlIjp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiQWRkcmVzcyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiZmxhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJmbGFncyIsInR5cGUiOiJPcmRlckZsYWdzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoibm90ZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19XSwicmV0dXJucyI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6Ik9yZGVyIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoiX19wcm90b19fIiwib3BlcmF0aW9uSWRlbnRpZmllciI6IkJhbS5TYW1wbGUuU2FtcGxlU2VydmljZStfX3Byb3RvX18sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInR5cGVzIjpbeyJuYW1lIjoiQWRkcmVzcyIsImtpbmQiOiJvYmplY3QiLCJtZW1iZXJzIjpbeyJuYW1lIjoibGluZTEiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoibGluZTIiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJjaXR5IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InBvc3RhbENvZGUiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX1dfSx7Im5hbWUiOiJPcmRlciIsImtpbmQiOiJvYmplY3QiLCJtZW1iZXJzIjpbeyJuYW1lIjoiaWQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJsZWRnZXJLZXkiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoidWludDEyOCIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InN0YXR1cyIsInR5cGUiOnsia2luZCI6ImVudW0iLCJ0eXBlIjoiT3JkZXJTdGF0dXMiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJmbGFncyIsInR5cGUiOnsia2luZCI6ImZsYWdzIiwidHlwZSI6Ik9yZGVyRmxhZ3MiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJzaGlwVG8iLCJ0eXBlIjp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiQWRkcmVzcyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImJpbGxUbyIsInR5cGUiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJBZGRyZXNzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW5lcyIsInR5cGUiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXJMaW5lIiwibnVsbGFibGUiOmZhbHNlfX19LHsibmFtZSI6InBsYWNlZEF0IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImRhdGVUaW1lT2Zmc2V0IiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoic2hpcHBlZEF0IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImRhdGVUaW1lT2Zmc2V0IiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJ0YWdzIiwidHlwZSI6eyJraW5kIjoibWFwIiwibnVsbGFibGUiOmZhbHNlLCJ2YWx1ZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19fSx7Im5hbWUiOiJub3RlIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjp0cnVlfX1dfSx7Im5hbWUiOiJPcmRlckZsYWdzIiwia2luZCI6ImZsYWdzIiwidmFsdWVzIjpbIkdpZnQiLCJFeHByZXNzIl19LHsibmFtZSI6Ik9yZGVyTGluZSIsImtpbmQiOiJvYmplY3QiLCJtZW1iZXJzIjpbeyJuYW1lIjoic2t1IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InF1YW50aXR5IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImludCIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InVuaXRQcmljZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJkZWNpbWFsIiwibnVsbGFibGUiOmZhbHNlfX1dfSx7Im5hbWUiOiJPcmRlclN0YXR1cyIsImtpbmQiOiJlbnVtIiwidmFsdWVzIjpbIlBlbmRpbmciLCJTaGlwcGVkIiwiQ2FuY2VsbGVkIl19XSwiZm9ybWF0IjoiYmFtLXNlcnZpY2UtZGVzY3JpcHRpb24vMSIsIndpcmVGb3JtYXQiOiJiYW0td2lyZS8xIiwicHJvb2ZSZXF1aXJlZEF0T3JBYm92ZSI6IkV4ZWN1dGUifQ==",
       "sha256": "717f75d9a2398677f644695a8aaf4c34167fc656ce5c14e53e5aae183660c3a4",
       "reason": "identifier",

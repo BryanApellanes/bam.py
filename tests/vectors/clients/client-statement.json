@@ -1,5 +1,5 @@
 {
-  "description": "BAM-CLIENT-STATEMENT-1 (generated-service-clients design, revision 5, section \"Signing\"; bam.protocol#237). The statement is UTF-8, eight lines joined by \\n with no trailing newline. The header Bam-Client-Statement is base64url(statement bytes) \".\" base64url(DER signature), base64url without padding. The signature is ECDSA P-256 with SHA-256 over the statement bytes, by the host key; a pin is the key fingerprint (keys.json). Each case gives what the client was configured with and asked for, the body it received, the header, and the outcome. reason labels which check refuses; the labels are these vectors' names, not wire values. Each sequence starts with nothing remembered and runs its steps in order on one client; each step says what was asked for and which key signed it. A refused statement is never remembered. An accepted step gives reportedList and listChange (null, or the list last accepted for that audience, service and language and the new one, when they differ). body names an entry of bodies (base64); \"served\" and \"previous\" are the documents of the same names in service-description.json.",
+  "description": "BAM-CLIENT-STATEMENT-1 (generated-service-clients design, revision 5, section \"Signing\"; bam.protocol#237). The statement is UTF-8, eight lines joined by \\n with no trailing newline. The header Bam-Client-Statement is base64url(statement bytes) \".\" base64url(DER signature), base64url without padding. The signature is ECDSA P-256 with SHA-256 over the statement bytes, by the host key; a pin is the key fingerprint (keys.json). Each case gives what the client was configured with and asked for, the body it received, the header, and the outcome. reason labels which check refuses; the labels are these vectors' names, not wire values. Each sequence starts with nothing remembered and runs its steps in order on one client; each step says what was asked for and which key signed it, with the audience the client was configured with. A refused statement is never remembered. An accepted step gives reportedList and listChange (null, or the list last accepted for that audience, service and language and the new one, when they differ). body names an entry of bodies (base64); \"served\" and \"previous\" are the documents of the same names in service-description.json.",
   "statementTag": "BAM-CLIENT-STATEMENT-1",
   "futureLimitSeconds": 300,
   "bodies": {
@@ -593,7 +593,6 @@
       "name": "a time too far ahead is refused and not remembered",
       "why": "Had the first time been remembered, the second statement (older than it, another body) would be refused by check 6.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -601,6 +600,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -613,6 +613,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -630,7 +631,6 @@
       "name": "an older statement with the same body is accepted",
       "why": "Two copies of one host signed the same body seconds apart.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -638,6 +638,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -651,6 +652,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -668,7 +670,6 @@
       "name": "an older statement with another body is refused",
       "why": "A replay of an older build after a newer one was accepted. Check 6.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -676,6 +677,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -689,6 +691,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -705,7 +708,6 @@
       "name": "a newer statement is accepted",
       "why": "A restart or rollback signs with a newer time.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -713,6 +715,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -726,6 +729,7 @@
         },
         {
           "nowUnixSeconds": 1790000060,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -743,7 +747,6 @@
       "name": "a change of list is accepted, reported, and remembered per list",
       "why": "The caller named no list. The second statement names Read after Execute was accepted for the same audience, service and language: it is accepted, the result names both lists (listChange), and check 6 starts fresh for Read, so its older time is not refused.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -751,6 +754,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -764,6 +768,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -777,6 +782,23 @@
             "from": "Execute",
             "to": "Read"
           }
+        },
+        {
+          "nowUnixSeconds": 1790000010,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000010",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMTA.MEUCIQCvvTVwr5SjhLPkrxLbYU-ngOkf983Ee3J5bIvp385d8QIgfpvtRKGzulJZmst2MpFApKrUIsWIdauWgZ9Q4GcMg6M",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": {
+            "from": "Read",
+            "to": "Execute"
+          }
         }
       ]
     },
@@ -784,7 +806,6 @@
       "name": "the newest time is kept",
       "why": "Accepting an older statement with the same body does not lower the remembered time: it stays at the newest. A client that keeps the last accepted time instead accepts the replay of previous at NOW - 10. Check 6.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -792,6 +813,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -805,6 +827,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -818,6 +841,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -834,7 +858,6 @@
       "name": "an equal time with another body is accepted",
       "why": "\"Not older than\" accepts an equal time: two copies of a host may sign different bodies in one second.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -842,6 +865,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -855,6 +879,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -872,7 +897,6 @@
       "name": "times are remembered per language",
       "why": "json and js are kept apart: an older js statement is judged against js only.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -880,6 +904,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -893,6 +918,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "js",
           "expectedList": null,
@@ -910,7 +936,6 @@
       "name": "times are remembered per service",
       "why": "An older statement for another service is judged against that service only.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -918,6 +943,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -931,6 +957,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "OtherService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -948,7 +975,6 @@
       "name": "a statement refused for its signature is not remembered",
       "why": "Its time (NOW + 60) must not be kept, or the good statement after it, for another body, would be refused as older.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -956,6 +982,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -968,6 +995,7 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -983,9 +1011,8 @@
     },
     {
       "name": "a statement refused for its body hash is not remembered",
-      "why": "It signs previous's hash at NOW + 60 but the body received is served. Its time must not be kept, or the good statement after it, for another body, would be refused as older.",
+      "why": "It signs previous's hash at NOW + 60 but the body received is served. Its time must not be kept, or the good statement after it would be refused as older. The good statement is servedSpaced, whose hash differs from both the one signed and the body received in step 1, so no same-body exception can accept it.",
       "client": {
-        "configuredAudience": "https://api.example.test",
         "pinnedFingerprints": [
           "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
         ]
@@ -993,6 +1020,7 @@
       "steps": [
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
@@ -1005,13 +1033,211 @@
         },
         {
           "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "servedSpaced",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n806b7232dd9971f9536d5e3d108c83f46917739d794131ea34fe8785bf3b17a2\n806b7232dd9971f9536d5e3d108c83f46917739d794131ea34fe8785bf3b17a2\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKODA2YjcyMzJkZDk5NzFmOTUzNmQ1ZTNkMTA4YzgzZjQ2OTE3NzM5ZDc5NDEzMWVhMzRmZTg3ODViZjNiMTdhMgo4MDZiNzIzMmRkOTk3MWY5NTM2ZDVlM2QxMDhjODNmNDY5MTc3MzlkNzk0MTMxZWEzNGZlODc4NWJmM2IxN2EyCjE3OTAwMDAwMDA.MEYCIQD_ATamBKqduSo5HD31HXV8XHJh5cFkdkxL6GqSVzRIiAIhAPvrRYXGuTwDV-Syh1G9PW1cSbaw3LMcrCngJDIJe7ax",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        }
+      ]
+    },
+    {
+      "name": "a return to an older body is refused",
+      "why": "The same-body exception compares only with the body of the newest accepted statement. After served at NOW and previous at NOW + 60, a replay of served at NOW is refused, though served was accepted once. Check 6.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000060,
+          "configuredAudience": "https://api.example.test",
           "askedService": "SampleService",
           "askedLanguage": "json",
           "expectedList": null,
           "body": "previous",
-          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000000",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000060",
           "signingKey": "client-statement host",
-          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3OTAwMDAwMDA.MEUCICx63ibPj5lrIJw-H_SmdE68zF85aFBY8MH2jwKYpQpzAiEAxFX39CIo2eXkVTVRURFERfSfb82urMesb8Xwu7l8nyM",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3OTAwMDAwNjA.MEQCIFiKO6TveEd7J23BRE0JZHZ-LWHOCPfO8J05ckc_yVwSAiAb5bfI608pnMkTPfWnURXtV57Ew4pdF10zE-W3wALyvw",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000060,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "a refused replay sent twice is refused twice",
+      "why": "A statement refused as older is not remembered, so sending it again changes nothing.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789999990",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3ODk5OTk5OTA.MEQCIEkgEWtCfB9ApKAKEoqgMhF2ydNZkt1smDQSL0rwxTZZAiAnTbzykIa2HG_hmNCx8xofYephOcnkape1syN0grteaw",
+          "expect": "refused",
+          "reason": "older"
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789999990",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3ODk5OTk5OTA.MEQCIEkgEWtCfB9ApKAKEoqgMhF2ydNZkt1smDQSL0rwxTZZAiAnTbzykIa2HG_hmNCx8xofYephOcnkape1syN0grteaw",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "a return to an earlier list uses that list's time",
+      "why": "A change of list does not forget the times kept for other lists: back on Execute, previous at NOW - 10 is older than Execute's NOW.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nRead\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789999990",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uClJlYWQKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3ODk5OTk5OTA.MEUCIQC9UPXfkuaAXBapGhUe7YPYxvMkCPnlFmMFXD8UfKTgtgIgYZzQtYgXq0dWcLWOl7Lnkw5utbyvcx921a7j6g5eNYI",
+          "expect": "accepted",
+          "reportedList": "Read",
+          "listChange": {
+            "from": "Execute",
+            "to": "Read"
+          }
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789999990",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3ODk5OTk5OTA.MEQCIEkgEWtCfB9ApKAKEoqgMhF2ydNZkt1smDQSL0rwxTZZAiAnTbzykIa2HG_hmNCx8xofYephOcnkape1syN0grteaw",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "times are remembered per audience",
+      "why": "An older statement for another configured audience is judged against that audience only.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://other.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://other.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789999990",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL290aGVyLmV4YW1wbGUudGVzdApTYW1wbGVTZXJ2aWNlCmpzb24KRXhlY3V0ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCmQzM2MyZDYwNmJmOGUwZjIwN2RmZjBiNDExYTJmODgyOTcxZmYwZDFjYTA0MDEzNWIwMmZlOWUwYTk5NWJmN2UKMTc4OTk5OTk5MA.MEUCIQCaIGDTr-2cJ3OfXsiMnIx2jswxLVEY1i0Y27V9bDrfSwIgMfBqLRXwM8HlNjuVkYFvmHnXmhuXlTLRPnb6pgIB6MU",
           "expect": "accepted",
           "reportedList": "Execute",
           "listChange": null

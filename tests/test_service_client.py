@@ -117,10 +117,12 @@ class StatementVectors(unittest.TestCase):
     def test_sequences_behave_as_listed(self):
         self.assertTrue(STATEMENTS["sequences"])
         for sequence in STATEMENTS["sequences"]:
-            pins = pins_for(sequence["client"]["pinnedFingerprints"])
+            pins = HostPins()
+            for audience in {step["configuredAudience"] for step in sequence["steps"]}:
+                pins_for(sequence["client"]["pinnedFingerprints"], audience, pins)
             for index, step in enumerate(sequence["steps"]):
                 with self.subTest(sequence["name"], step=index):
-                    asked = StatementExpectation(sequence["client"]["configuredAudience"], step["askedService"],
+                    asked = StatementExpectation(step["configuredAudience"], step["askedService"],
                                                  step["askedLanguage"], step["expectedList"])
                     run = lambda: verify_client_statement(step["header"], body_of(step), asked, ALL_SPKI, pins,
                                                           step["nowUnixSeconds"])
