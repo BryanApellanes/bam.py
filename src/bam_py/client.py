@@ -99,6 +99,8 @@ class ActorClient:
     as its operator configured it (RequestProofAudience); it defaults to the origin of origin. Set
     proof_version=1 for a host that doesn't accept version 2 yet; it signs no audience, so proof_audience is refused
     with it. A host in Unicode is given in its xn-- form.
+    host_audience is the host's canonical origin: proof_audience when there is one, else the origin of origin (None
+    when that isn't a canonical origin). A service description's statement must name it.
     """
 
     def __init__(

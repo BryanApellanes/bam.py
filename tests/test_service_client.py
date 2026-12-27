@@ -271,7 +271,8 @@ class StandInClientsHost:
         self.body = BODIES["served"] if body is None else body
         self.header = STATEMENTS["accepted"][0]["header"] if header is None else header
         self.requests = []
-        self.reply = reply or (lambda envelope: (200, {"bam-wire-format": "bam-wire/1"}, json.dumps(ORDER).encode()))
+        self.reply = reply or (lambda envelope: (200, {"bam-wire-format": "bam-wire/1"}, json.dumps(
+            [ORDER] if envelope["OperationIdentifier"].endswith("+ListOrders, Bam.Sample") else ORDER).encode()))
 
     def send(self, method, target, headers, body):
         self.requests.append((method, target, dict(headers), body))
@@ -341,8 +342,11 @@ class CallPath(unittest.TestCase):
             "lines": [{"sku": "A-1", "quantity": 2, "unitPrice": "12.50"}, {"sku": "B", "quantity": 1,
                                                                             "unitPrice": "0.1"}],
             "flags": ["Gift"], "note": None})
-        sample.ListOrders(status=types.OrderStatus.Pending, limit=5)
+        orders = sample.ListOrders(status=types.OrderStatus.Pending, limit=5)
         self.assertEqual(host.invokes()[-1]["Arguments"], {"status": "Pending", "limit": 5})
+        self.assertEqual([order.number for order in orders], [9007199254740993])
+        sample.ListOrders(None, 1)
+        self.assertEqual(host.invokes()[-1]["Arguments"], {"status": None, "limit": 1})
 
     def test_a_void_operation_returns_none(self):
         host, sample = built_client(StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"}, b"")))

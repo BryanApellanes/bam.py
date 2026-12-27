@@ -110,9 +110,56 @@ print(response.status, response.body)
 | `HttpAccountChainSource` | Looks up an account's key chain in a key repository and verifies it. |
 | `AccountKeyChainVerifier`, `verify_account_key_chain` | Verify an account key chain from genesis. |
 | `decode_key_history`, `encode_key_history`, `KeyHistoryProjection` | Key history documents. |
+| `fetch_service_description`, `create_service_client` | Fetch and check a service's description, and build a typed client from it. |
+| `verify_client_statement`, `HostPins`, `FileHostPins` | The `BAM-CLIENT-STATEMENT-1` checks, and the operator's host key pins with the remembered times. |
 
 Tokens here say `ES256` in their header but carry DER signatures, so a JWT library cannot make or
 check them. Use the functions above.
+
+## Service clients from a host's description
+
+A host that serves clients publishes each service's `bam-service-description/1` description at
+`/clients/<service>.json`, with a `Bam-Client-Statement` header: a `BAM-CLIENT-STATEMENT-1` statement signed with
+the host key. `create_service_client` builds a typed client from a description only after that statement passed:
+
+```python
+from bam_py import FileHostPins, create_service_client, fetch_service_description
+
+pins = FileHostPins("~/.bam/host-pins.json")
+pins.pin("https://api.contoso.com", "<host key fingerprint from the operator>")   # next= only when given
+
+verified = fetch_service_description(client, "SampleService", pins)   # client: an ActorClient for that host
+print(verified.list, verified.list_change)                            # whose list it is, and any change
+sample = create_service_client(client, verified)
+order = sample.GetOrder(number=42)                                     # a sample.types.Order
+```
+
+- **The host key comes from the operator.** The pin is the key's fingerprint; add a `next` fingerprint only when
+  the operator gives it. Nothing is pinned on first use. The client fetches `/actor/server-key` and uses only the
+  keys whose fingerprint is pinned.
+- **The checks**, refused with `ClientStatementRefused` and its `reason`: the signature verifies with a pinned key;
+  the statement names the actor client's host, the service asked for and `json`; the list is the one you expect if
+  you pass `expected_list=` (otherwise it is reported in `verified.list`); the body's SHA-256 is the bytes received;
+  it was signed no more than five minutes ahead of your clock (later is refused and never remembered); and it isn't
+  older than the newest statement already accepted for that host, service, language and list, unless its body is the
+  same one.
+- **A change of list is reported, not refused.** When you had last accepted another list for the same host and
+  service, `verified.list_change` names both, and the remembered time for a list you haven't seen starts fresh.
+- **The remembered times live beside the pin**, per host, service, language and list. `pins.remove(audience)`, or
+  deleting the host's entry from the file, removes the pin and resets them: the next statement from that host is
+  then judged as a first contact. Changing a host's pins keeps them.
+- **What is refused besides the statement** (`ServiceDescriptionRefused`): an unknown description or wire format, a
+  `peer` description (peer clients aren't supported yet), an operation id that names another service or method, a
+  name Python can't spell, and a description signed for another host than the actor client's.
+- **Calls** go through `ActorClient.invoke` with `Format: "bam-wire/1"`. A refusal is `BamError` with the host's
+  status and reason. A 200 without `Bam-Wire-Format: bam-wire/1` raises `OperationOutcomeUnknown`: the operation may
+  have run, so it isn't retried.
+- **Values**: enums are `str` enums, flags lists of names, `decimal` is `decimal.Decimal` (a float is refused),
+  64-bit and wider integers are `int` (sent as text, range-checked), and dates are `datetime`, `date` and `time`.
+  Python keeps six digits of a second, so a seventh from .NET is dropped.
+
+A pin protects against someone between you and the host. It does not protect against a host that has been broken
+into, which signs with the pinned key.
 
 ## Checking a content signature
 
@@ -293,6 +340,9 @@ removed device key rewrote history).
 - `tests/test_account_key_chain.py`, `tests/test_key_history.py` and `tests/test_key_history_reader.py`
   hold the chain verifier, the key history documents and the reader to the vectors and to
   bam.protocol's C# tests.
+- `tests/test_service_client.py` holds the statement checks and the description reader to bam.protocol's
+  service-client vectors (`tests/vectors/clients`, refreshed by `tools/sync_client_vectors.py`), and calls a built
+  client through `ActorClient.invoke` against a stand-in host.
 - `tests/test_wire.py` compares what the client writes with the recorded messages, and holds the
   stand-in to the answers the specification lists, so it refuses what a real host refuses.
 
