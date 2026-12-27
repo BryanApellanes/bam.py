@@ -1,0 +1,710 @@
+{
+  "description": "BAM-CLIENT-STATEMENT-1 (generated-service-clients design, revision 5, section \"Signing\"; bam.protocol#237). The statement is UTF-8, eight lines joined by \\n with no trailing newline. The header Bam-Client-Statement is base64url(statement bytes) \".\" base64url(DER signature), base64url without padding. The signature is ECDSA P-256 with SHA-256 over the statement bytes, by the host key; a pin is the key fingerprint (keys.json). Each case gives what the client was configured with and asked for, the body it received, the header, and the outcome. reason labels which check refuses; the labels are these vectors' names, not wire values. Each sequence starts with nothing remembered and runs its steps in order on one client. body names an entry of bodies (base64); \"served\" and \"previous\" are the documents of the same names in service-description.json.",
+  "statementTag": "BAM-CLIENT-STATEMENT-1",
+  "futureLimitSeconds": 300,
+  "bodies": {
+    "served": "eyJuYW1lIjoiU2FtcGxlU2VydmljZSIsImtpbmQiOiJ3ZWIiLCJ0cmFuc3BvcnRzIjpbImh0dHAiXSwib3BlcmF0aW9ucyI6W3sibmFtZSI6IkVjaG8iLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK0VjaG8sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJHZXRPcmRlciIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlciIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiTGlzdE9yZGVycyIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrTGlzdE9yZGVycywgQmFtLlNhbXBsZSIsImFjY2VzcyI6IlJlYWQiLCJwcm9vZiI6Im5vdC1yZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW1pdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXIiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiTWFya1NoaXBwZWQiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwiYWNjZXNzIjoiRXhlY3V0ZSIsInByb29mIjoicmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOm51bGx9LHsibmFtZSI6IlBsYWNlT3JkZXIiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK1BsYWNlT3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJFeGVjdXRlIiwicHJvb2YiOiJyZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzaGlwVG8iLCJ0eXBlIjp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiQWRkcmVzcyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiZmxhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJmbGFncyIsInR5cGUiOiJPcmRlckZsYWdzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoibm90ZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19XSwicmV0dXJucyI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6Ik9yZGVyIiwibnVsbGFibGUiOmZhbHNlfX1dLCJ0eXBlcyI6W3sibmFtZSI6IkFkZHJlc3MiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6ImxpbmUxIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxpbmUyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiY2l0eSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJwb3N0YWxDb2RlIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19XX0seyJuYW1lIjoiT3JkZXIiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6ImlkIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6Im51bWJlciIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJsb25nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoic3RhdHVzIiwidHlwZSI6eyJraW5kIjoiZW51bSIsInR5cGUiOiJPcmRlclN0YXR1cyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImZsYWdzIiwidHlwZSI6eyJraW5kIjoiZmxhZ3MiLCJ0eXBlIjoiT3JkZXJGbGFncyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InNoaXBUbyIsInR5cGUiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJBZGRyZXNzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoiYmlsbFRvIiwidHlwZSI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6IkFkZHJlc3MiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoicGxhY2VkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJzaGlwcGVkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6InRhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJtYXAiLCJudWxsYWJsZSI6ZmFsc2UsInZhbHVlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX19LHsibmFtZSI6Im5vdGUiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOnRydWV9fV19LHsibmFtZSI6Ik9yZGVyRmxhZ3MiLCJraW5kIjoiZmxhZ3MiLCJ2YWx1ZXMiOlsiTm9uZSIsIkdpZnQiLCJFeHByZXNzIl19LHsibmFtZSI6Ik9yZGVyTGluZSIsImtpbmQiOiJvYmplY3QiLCJtZW1iZXJzIjpbeyJuYW1lIjoic2t1IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InF1YW50aXR5IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImludCIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InVuaXRQcmljZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJkZWNpbWFsIiwibnVsbGFibGUiOmZhbHNlfX1dfSx7Im5hbWUiOiJPcmRlclN0YXR1cyIsImtpbmQiOiJlbnVtIiwidmFsdWVzIjpbIlBlbmRpbmciLCJTaGlwcGVkIiwiQ2FuY2VsbGVkIl19XSwiZm9ybWF0IjoiYmFtLXNlcnZpY2UtZGVzY3JpcHRpb24vMSIsIndpcmVGb3JtYXQiOiJiYW0td2lyZS8xIiwicHJvb2ZSZXF1aXJlZEF0T3JBYm92ZSI6IkV4ZWN1dGUifQ==",
+    "illustrative js source": "Ly8gSWxsdXN0cmF0aXZlIGJ5dGVzIG9ubHk6IG5vdCBlbWl0dGVyIG91dHB1dC4gQSBzdGF0ZW1lbnQgb3ZlciBhIHNvdXJjZSBmaWxlIG5hbWVzIHRoZSBkZXNjcmlwdGlvbgovLyBpdCB3YXMgbWFkZSBmcm9tLCBzbyBpdHMgdHdvIGhhc2hlcyBkaWZmZXIuCmV4cG9ydCBjb25zdCBzZXJ2aWNlID0gIlNhbXBsZVNlcnZpY2UiOwo=",
+    "served, tampered": "eyJuYW1lIjoiU2FtcGxlU2VydmljZSIsImtpbmQiOiJ3ZWIiLCJ0cmFuc3BvcnRzIjpbImh0dHAiXSwib3BlcmF0aW9ucyI6W3sibmFtZSI6IkVjaG8iLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK0VjaG8sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJHZXRPcmRlciIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlciIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiTGlzdE9yZGVycyIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrTGlzdE9yZGVycywgQmFtLlNhbXBsZSIsImFjY2VzcyI6IlJlYWQiLCJwcm9vZiI6Im5vdC1yZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW1pdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXIiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiTWFya1NoaXBwZWQiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwiYWNjZXNzIjoiUmVhZCIsInByb29mIjoicmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOm51bGx9LHsibmFtZSI6IlBsYWNlT3JkZXIiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK1BsYWNlT3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJFeGVjdXRlIiwicHJvb2YiOiJyZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzaGlwVG8iLCJ0eXBlIjp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiQWRkcmVzcyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiZmxhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJmbGFncyIsInR5cGUiOiJPcmRlckZsYWdzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoibm90ZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19XSwicmV0dXJucyI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6Ik9yZGVyIiwibnVsbGFibGUiOmZhbHNlfX1dLCJ0eXBlcyI6W3sibmFtZSI6IkFkZHJlc3MiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6ImxpbmUxIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxpbmUyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiY2l0eSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJwb3N0YWxDb2RlIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19XX0seyJuYW1lIjoiT3JkZXIiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6ImlkIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6Im51bWJlciIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJsb25nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoic3RhdHVzIiwidHlwZSI6eyJraW5kIjoiZW51bSIsInR5cGUiOiJPcmRlclN0YXR1cyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImZsYWdzIiwidHlwZSI6eyJraW5kIjoiZmxhZ3MiLCJ0eXBlIjoiT3JkZXJGbGFncyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InNoaXBUbyIsInR5cGUiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJBZGRyZXNzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoiYmlsbFRvIiwidHlwZSI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6IkFkZHJlc3MiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoicGxhY2VkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJzaGlwcGVkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6InRhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJtYXAiLCJudWxsYWJsZSI6ZmFsc2UsInZhbHVlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX19LHsibmFtZSI6Im5vdGUiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOnRydWV9fV19LHsibmFtZSI6Ik9yZGVyRmxhZ3MiLCJraW5kIjoiZmxhZ3MiLCJ2YWx1ZXMiOlsiTm9uZSIsIkdpZnQiLCJFeHByZXNzIl19LHsibmFtZSI6Ik9yZGVyTGluZSIsImtpbmQiOiJvYmplY3QiLCJtZW1iZXJzIjpbeyJuYW1lIjoic2t1IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InF1YW50aXR5IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImludCIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InVuaXRQcmljZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJkZWNpbWFsIiwibnVsbGFibGUiOmZhbHNlfX1dfSx7Im5hbWUiOiJPcmRlclN0YXR1cyIsImtpbmQiOiJlbnVtIiwidmFsdWVzIjpbIlBlbmRpbmciLCJTaGlwcGVkIiwiQ2FuY2VsbGVkIl19XSwiZm9ybWF0IjoiYmFtLXNlcnZpY2UtZGVzY3JpcHRpb24vMSIsIndpcmVGb3JtYXQiOiJiYW0td2lyZS8xIiwicHJvb2ZSZXF1aXJlZEF0T3JBYm92ZSI6IkV4ZWN1dGUifQ==",
+    "previous": "eyJuYW1lIjoiU2FtcGxlU2VydmljZSIsImtpbmQiOiJ3ZWIiLCJ0cmFuc3BvcnRzIjpbImh0dHAiXSwib3BlcmF0aW9ucyI6W3sibmFtZSI6IkVjaG8iLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK0VjaG8sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJHZXRPcmRlciIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlciIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiTGlzdE9yZGVycyIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrTGlzdE9yZGVycywgQmFtLlNhbXBsZSIsImFjY2VzcyI6IlJlYWQiLCJwcm9vZiI6Im5vdC1yZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW1pdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXIiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiTWFya1NoaXBwZWQiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwiYWNjZXNzIjoiRXhlY3V0ZSIsInByb29mIjoicmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOm51bGx9XSwidHlwZXMiOlt7Im5hbWUiOiJBZGRyZXNzIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJsaW5lMSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJsaW5lMiIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6ImNpdHkiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoicG9zdGFsQ29kZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV19LHsibmFtZSI6Ik9yZGVyIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJpZCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJudW1iZXIiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoibG9uZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InN0YXR1cyIsInR5cGUiOnsia2luZCI6ImVudW0iLCJ0eXBlIjoiT3JkZXJTdGF0dXMiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJmbGFncyIsInR5cGUiOnsia2luZCI6ImZsYWdzIiwidHlwZSI6Ik9yZGVyRmxhZ3MiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJzaGlwVG8iLCJ0eXBlIjp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiQWRkcmVzcyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImJpbGxUbyIsInR5cGUiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJBZGRyZXNzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW5lcyIsInR5cGUiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXJMaW5lIiwibnVsbGFibGUiOmZhbHNlfX19LHsibmFtZSI6InBsYWNlZEF0IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImRhdGVUaW1lT2Zmc2V0IiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoic2hpcHBlZEF0IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImRhdGVUaW1lT2Zmc2V0IiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJ0YWdzIiwidHlwZSI6eyJraW5kIjoibWFwIiwibnVsbGFibGUiOmZhbHNlLCJ2YWx1ZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19fSx7Im5hbWUiOiJub3RlIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjp0cnVlfX1dfSx7Im5hbWUiOiJPcmRlckZsYWdzIiwia2luZCI6ImZsYWdzIiwidmFsdWVzIjpbIk5vbmUiLCJHaWZ0IiwiRXhwcmVzcyJdfSx7Im5hbWUiOiJPcmRlckxpbmUiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6InNrdSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJxdWFudGl0eSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJ1bml0UHJpY2UiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGVjaW1hbCIsIm51bGxhYmxlIjpmYWxzZX19XX0seyJuYW1lIjoiT3JkZXJTdGF0dXMiLCJraW5kIjoiZW51bSIsInZhbHVlcyI6WyJQZW5kaW5nIiwiU2hpcHBlZCIsIkNhbmNlbGxlZCJdfV0sImZvcm1hdCI6ImJhbS1zZXJ2aWNlLWRlc2NyaXB0aW9uLzEiLCJ3aXJlRm9ybWF0IjoiYmFtLXdpcmUvMSIsInByb29mUmVxdWlyZWRBdE9yQWJvdmUiOiJFeGVjdXRlIn0="
+  },
+  "keys": [
+    {
+      "name": "client-statement host",
+      "note": "The host key (the token-signing key) that signs client statements. TEST KEY, for these vectors only. Derived from a fixed label like every key in keys.json; it is public, so never use it to sign anything real.",
+      "privateScalarHex": "ce34169011345272a4e04176b7366ce0b7ff97dc063ac611a76d8c7b5d8d90d7",
+      "publicPointHex": "04c1a8ae4070d710db77f6e4f80d8da1afe27ca69e9e645fa4ca2fb81e2c440a04ecbda38a30443b4874a06da84cd39f97007c5af9bb858c0a45210c297a661b2c",
+      "spkiNamedCurveBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwaiuQHDXENt39uT4DY2hr+J8pp6eZF+kyi+4HixECgTsvaOKMEQ7SHSgbahM05+XAHxa+buFjApFIQwpemYbLA==",
+      "spkiExplicitParametersBase64": "MIIBSzCCAQMGByqGSM49AgEwgfcCAQEwLAYHKoZIzj0BAQIhAP////8AAAABAAAAAAAAAAAAAAAA////////////////MFsEIP////8AAAABAAAAAAAAAAAAAAAA///////////////8BCBaxjXYqjqT57PrvVV2mIa8ZR0GsMxTsPY7zjw+J9JgSwMVAMSdNgiG5wSTamZ44ROdJreBn36QBEEEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9QIhAP////8AAAAA//////////+85vqtpxeehPO5ysL8YyVRAgEBA0IABMGorkBw1xDbd/bk+A2Noa/ifKaenmRfpMovuB4sRAoE7L2jijBEO0h0oG2oTNOflwB8Wvm7hYwKRSEMKXpmGyw=",
+      "spkiCompressedPointBase64": "MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACwaiuQHDXENt39uT4DY2hr+J8pp6eZF+kyi+4HixECgQ=",
+      "fingerprint": "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3",
+      "spkiBase64url": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwaiuQHDXENt39uT4DY2hr-J8pp6eZF-kyi-4HixECgTsvaOKMEQ7SHSgbahM05-XAHxa-buFjApFIQwpemYbLA"
+    },
+    {
+      "name": "client-statement host next",
+      "note": "The host key after a planned change: published as `next`, then made `current`. TEST KEY, for these vectors only. Derived from a fixed label like every key in keys.json; it is public, so never use it to sign anything real.",
+      "privateScalarHex": "80ceabc19d552c8e5d4cec43483fd66878e8dd7ce984eff189e548b26081c074",
+      "publicPointHex": "045fcc594fc0cc132bf6390264d4e26d86497e39902b0741eed09ca2839d949aa3926aca2b8fd1b52691c16cbe53dff01e15b91b9d202e954629ae90735908b0e3",
+      "spkiNamedCurveBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEX8xZT8DMEyv2OQJk1OJthkl+OZArB0Hu0Jyig52UmqOSasorj9G1JpHBbL5T3/AeFbkbnSAulUYprpBzWQiw4w==",
+      "spkiExplicitParametersBase64": "MIIBSzCCAQMGByqGSM49AgEwgfcCAQEwLAYHKoZIzj0BAQIhAP////8AAAABAAAAAAAAAAAAAAAA////////////////MFsEIP////8AAAABAAAAAAAAAAAAAAAA///////////////8BCBaxjXYqjqT57PrvVV2mIa8ZR0GsMxTsPY7zjw+J9JgSwMVAMSdNgiG5wSTamZ44ROdJreBn36QBEEEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9QIhAP////8AAAAA//////////+85vqtpxeehPO5ysL8YyVRAgEBA0IABF/MWU/AzBMr9jkCZNTibYZJfjmQKwdB7tCcooOdlJqjkmrKK4/RtSaRwWy+U9/wHhW5G50gLpVGKa6Qc1kIsOM=",
+      "spkiCompressedPointBase64": "MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgADX8xZT8DMEyv2OQJk1OJthkl+OZArB0Hu0Jyig52UmqM=",
+      "fingerprint": "85ab2b8351f05eadd25e36c6af497daafd9772ec276b3813f8cf2bdd4e40263a",
+      "spkiBase64url": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEX8xZT8DMEyv2OQJk1OJthkl-OZArB0Hu0Jyig52UmqOSasorj9G1JpHBbL5T3_AeFbkbnSAulUYprpBzWQiw4w"
+    },
+    {
+      "name": "client-statement stranger",
+      "note": "A key no client pins. Its signatures must be refused. TEST KEY, for these vectors only. Derived from a fixed label like every key in keys.json; it is public, so never use it to sign anything real.",
+      "privateScalarHex": "656e7bf95fb9d46da1c1a5e176cd042ebde637bf62e5bbde783743abef61f1e3",
+      "publicPointHex": "04067da79fd520471bf40ec024a52cdca0f1a99e6c0f89131c44154602b40186d3a944b81cc4e0e8f680402a46f9259763b5095bfa620a3d7461f4f1c5dc8afa20",
+      "spkiNamedCurveBase64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBn2nn9UgRxv0DsAkpSzcoPGpnmwPiRMcRBVGArQBhtOpRLgcxODo9oBAKkb5JZdjtQlb+mIKPXRh9PHF3Ir6IA==",
+      "spkiExplicitParametersBase64": "MIIBSzCCAQMGByqGSM49AgEwgfcCAQEwLAYHKoZIzj0BAQIhAP////8AAAABAAAAAAAAAAAAAAAA////////////////MFsEIP////8AAAABAAAAAAAAAAAAAAAA///////////////8BCBaxjXYqjqT57PrvVV2mIa8ZR0GsMxTsPY7zjw+J9JgSwMVAMSdNgiG5wSTamZ44ROdJreBn36QBEEEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9QIhAP////8AAAAA//////////+85vqtpxeehPO5ysL8YyVRAgEBA0IABAZ9p5/VIEcb9A7AJKUs3KDxqZ5sD4kTHEQVRgK0AYbTqUS4HMTg6PaAQCpG+SWXY7UJW/piCj10YfTxxdyK+iA=",
+      "spkiCompressedPointBase64": "MDkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDIgACBn2nn9UgRxv0DsAkpSzcoPGpnmwPiRMcRBVGArQBhtM=",
+      "fingerprint": "7567ab3afbce58d8f576874ee93aa887b1d3d2c6f0552955b74bef1d0732da4c",
+      "spkiBase64url": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBn2nn9UgRxv0DsAkpSzcoPGpnmwPiRMcRBVGArQBhtOpRLgcxODo9oBAKkb5JZdjtQlb-mIKPXRh9PHF3Ir6IA"
+    }
+  ],
+  "accepted": [
+    {
+      "name": "the served description",
+      "why": "Every check passes. The result names the list.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+      "expect": "accepted",
+      "reportedList": "Execute",
+      "signatureDerHex": "3046022100dbf48dbcf09e6e5842c5cf84f5b2e84ae338fd3140ff1ec1e6a08537ce9c53ef022100beba6d69d29f847dceba8529652d7daecddb42ba13da0b41e26d1d4bbc4d4c18",
+      "bodySha256": "078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497"
+    },
+    {
+      "name": "a source file",
+      "why": "language js: the body hash is the file's and the description hash is the served description's.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "js",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "illustrative js source",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njs\nExecute\n1602683115911a36358558f06d3476519937d1e4e6043bb77d209f20108e639c\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a730a457865637574650a313630323638333131353931316133363335383535386630366433343736353139393337643165346536303433626237376432303966323031303865363339630a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqcwpFeGVjdXRlCjE2MDI2ODMxMTU5MTFhMzYzNTg1NThmMDZkMzQ3NjUxOTkzN2QxZTRlNjA0M2JiNzdkMjA5ZjIwMTA4ZTYzOWMKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwoxNzkwMDAwMDAw.MEUCIQD4BMz-WMF0XX8S0cSlXGUXE-5fbFCoN4YguDFLwRqyEQIgXa-YYwFXcPNJxSv_zSy_M46qkEshLoYVmbfUosIsyS4",
+      "expect": "accepted",
+      "reportedList": "Execute"
+    },
+    {
+      "name": "the expected list named and matching",
+      "why": "The caller names Execute; the statement names Execute.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": "Execute",
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+      "expect": "accepted",
+      "reportedList": "Execute"
+    },
+    {
+      "name": "a list named all",
+      "why": "One list for everyone (the owner's other answer); the caller named none.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nall\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a616c6c0a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCmFsbAowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjA3ODAwNGUxMDViMjUzMWY4NjE3NmY1ZjkyOGNkZDk2NjQ2ZDUyZDJkNWY3OTA3Mjg0YjVjYTBjZTE0NDg0OTcKMTc5MDAwMDAwMA.MEUCIHzKDLTMZK_LsrPGgvqIjDUyihfFD0gTZRcVDHw5FbLCAiEA361eKF7h8SFWPhVI8GXMcMrezqQ3Rgl61DSEAt4hk6I",
+      "expect": "accepted",
+      "reportedList": "all"
+    },
+    {
+      "name": "signed at exactly five minutes ahead",
+      "why": "The limit is inclusive: now + 300 is accepted.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000300",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030333030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAzMDA.MEUCIQDw8JTg4xq-96fCbEYhBoCwbhXMR1bHS0dujzDfwgy7NQIgbAnyMdEbneKjoQWXn-7YiJ_UJZOHYBLF9H_P0QnIRuQ",
+      "expect": "accepted",
+      "reportedList": "Execute"
+    },
+    {
+      "name": "signed by next, with both keys pinned",
+      "why": "During a planned key change the operator pins current and next; a statement signed after next became current verifies.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3",
+          "85ab2b8351f05eadd25e36c6af497daafd9772ec276b3813f8cf2bdd4e40263a"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host next",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEUCIC9bB5EWCQxmILk0nu1gA4EevmkdjtigzLMHvkNVWTq5AiEAtNrVx-5w-tG-utwVqqiFdwvpFz65SifpX5mMM0zkdPk",
+      "expect": "accepted",
+      "reportedList": "Execute"
+    }
+  ],
+  "refused": [
+    {
+      "name": "no statement",
+      "why": "The Bam-Client-Statement header is missing.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "header": null,
+      "expect": "refused",
+      "reason": "missing-statement"
+    },
+    {
+      "name": "a tampered description",
+      "why": "The body served is not the body signed: one operation's access was changed after signing. Check 4.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served, tampered",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+      "expect": "refused",
+      "reason": "body-hash"
+    },
+    {
+      "name": "a wrong statement version",
+      "why": "The first line is BAM-CLIENT-STATEMENT-2. Signed over this text with the pinned key, so only the version refuses it.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-2\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d320a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMgpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQD9STyXjC4sk6vSrVdiiCVo5DoZUTkm2mwdCj_iven54gIhALXL32frypMfaIVJKB4yXDsYjamtNYlW9paqtkK3daUw",
+      "expect": "refused",
+      "reason": "version"
+    },
+    {
+      "name": "signed by a key that is not pinned",
+      "why": "A good signature by another key. Check 1.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement stranger",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEUCIEUynpNsPFQvhlfSZAqvOStymmacYYtW4ubKsqcUftkcAiEAs3NhCFZFTP2ogyASNyhM4bzkBoqEW3wnkLb2fBaZt2s",
+      "expect": "refused",
+      "reason": "signature"
+    },
+    {
+      "name": "a corrupted signature",
+      "why": "The last byte of the DER signature is flipped. Check 1.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwZ",
+      "expect": "refused",
+      "reason": "signature"
+    },
+    {
+      "name": "a raw r||s signature",
+      "why": "The signature is the 64-byte r||s form, not DER. Check 1.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.2_SNvPCeblhCxc-E9bLoSuM4_TFA_x7B5qCFN86cU---um1p0p-Efc66hSllLX2uzdtCuhPaC0HibR1LvE1MGA",
+      "expect": "refused",
+      "reason": "signature"
+    },
+    {
+      "name": "another audience",
+      "why": "Signed for https://elsewhere.example.test. Check 2.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://elsewhere.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f656c736577686572652e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2Vsc2V3aGVyZS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDxC_X53-RDpYgNJx6xF54PvOeWW6-W3W6NupwJnSq-iQIhALc7_g2clAvrKhR6uDi29mX_Gm0oVfkgvj8piMsTu230",
+      "expect": "refused",
+      "reason": "audience"
+    },
+    {
+      "name": "another service",
+      "why": "Signed for AdminService; the client asked for SampleService. Check 3.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nAdminService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a41646d696e536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKQWRtaW5TZXJ2aWNlCmpzb24KRXhlY3V0ZQowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjA3ODAwNGUxMDViMjUzMWY4NjE3NmY1ZjkyOGNkZDk2NjQ2ZDUyZDJkNWY3OTA3Mjg0YjVjYTBjZTE0NDg0OTcKMTc5MDAwMDAwMA.MEQCIBUnuKg5raB_wAseVh3bVPsoFWve24iS2soBj9kydpGUAiB_D_kwtSs6LomvXgHzko5OmtqtYNNcDSV7aNOz2nNLcQ",
+      "expect": "refused",
+      "reason": "service"
+    },
+    {
+      "name": "another language",
+      "why": "Signed as js; the client asked for json. Check 3.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njs\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a730a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqcwpFeGVjdXRlCjA3ODAwNGUxMDViMjUzMWY4NjE3NmY1ZjkyOGNkZDk2NjQ2ZDUyZDJkNWY3OTA3Mjg0YjVjYTBjZTE0NDg0OTcKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwoxNzkwMDAwMDAw.MEUCIQDMbuhP_OisgWzGHJZL3cbd8kmuGxOgOb5Xle-AGZ_d3gIgMZeZ9WSB0OV8TEWqixLvwvi-UMphS9pxwnAo5UerGns",
+      "expect": "refused",
+      "reason": "language"
+    },
+    {
+      "name": "another list than the one expected",
+      "why": "The caller named Read; the statement names Execute. Check 3.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": "Read",
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+      "expect": "refused",
+      "reason": "list"
+    },
+    {
+      "name": "a body hash in upper case",
+      "why": "Hashes are lower-case hex and compared exactly. Check 4.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004E105B2531F86176F5F928CDD96646D52D2D5F7907284B5CA0CE1448497\n078004E105B2531F86176F5F928CDD96646D52D2D5F7907284B5CA0CE1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034453130354232353331463836313736463546393238434444393636343644353244324435463739303732383442354341304345313434383439370a303738303034453130354232353331463836313736463546393238434444393636343644353244324435463739303732383442354341304345313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0RTEwNUIyNTMxRjg2MTc2RjVGOTI4Q0REOTY2NDZENTJEMkQ1Rjc5MDcyODRCNUNBMENFMTQ0ODQ5NwowNzgwMDRFMTA1QjI1MzFGODYxNzZGNUY5MjhDREQ5NjY0NkQ1MkQyRDVGNzkwNzI4NEI1Q0EwQ0UxNDQ4NDk3CjE3OTAwMDAwMDA.MEUCIQCbPfCjdV8srbZnlT4S4VW0uQaK_E2xWmp4PsrMw2uHgwIgKdpAdKKvqii1uON6yp2YQBV0EiF5iE_WS57SadVm3IA",
+      "expect": "refused",
+      "reason": "body-hash"
+    },
+    {
+      "name": "a description hash that is not the body hash",
+      "why": "For json the two hashes are the same.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a323263663661613066633738643138623166343533653335623638333838313332636534643730613439386636643733356333373061363235623734356537380a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwoyMmNmNmFhMGZjNzhkMThiMWY0NTNlMzViNjgzODgxMzJjZTRkNzBhNDk4ZjZkNzM1YzM3MGE2MjViNzQ1ZTc4CjE3OTAwMDAwMDA.MEUCIQCR_gL-IdVqX0hhGYoVH-nyy71il8KqMWOrEDyHe1ZEoAIgUlFg-mL5UpmJyTZd3hLlGUCkjypepH_r_wtRj2ZB6XQ",
+      "expect": "refused",
+      "reason": "description-hash"
+    },
+    {
+      "name": "signed more than five minutes ahead",
+      "why": "now + 301. Check 5.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000301",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030333031",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAzMDE.MEUCIFUnUiErI9L61DUwiWhK5CO7FAp3eOcu3KjXwAnyX75GAiEAkxSuH4FAsTyKyW62rYkZocGmMyDAex7gNzOiubREZDg",
+      "expect": "refused",
+      "reason": "future"
+    },
+    {
+      "name": "a trailing newline",
+      "why": "Nine lines: the statement has no trailing newline. Signed over this text.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000\n",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a313739303030303030300a",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDAK.MEYCIQDqRltcX73RIV7ux3lJRmN8kdF8hh_teFAATZzjEKMULgIhAMhzho-Cs0GGTyARA8CuxHKbroLqLx9-HX1RRwht0cnh",
+      "expect": "refused",
+      "reason": "malformed"
+    },
+    {
+      "name": "a CRLF line ending",
+      "why": "Lines are joined by \\n only. Signed over this text.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\r\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740d0a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a31373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QNClNhbXBsZVNlcnZpY2UKanNvbgpFeGVjdXRlCjA3ODAwNGUxMDViMjUzMWY4NjE3NmY1ZjkyOGNkZDk2NjQ2ZDUyZDJkNWY3OTA3Mjg0YjVjYTBjZTE0NDg0OTcKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwoxNzkwMDAwMDAw.MEYCIQDSkCVbZuz_u2GQCqk1XnEGlJpSN8VKfd7YOR68lwrzxgIhAJJWxFEu3cjiXtqBir-EP7PpNhqJDvhnTKsXiKzbhVVX",
+      "expect": "refused",
+      "reason": "malformed"
+    },
+    {
+      "name": "signed at with a leading zero",
+      "why": "signed at is plain decimal. Signed over this text.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n01790000000",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a3031373930303030303030",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjAxNzkwMDAwMDAw.MEUCIArzAbCsRLKrxdKkcccJH1WDpCk1J9sytUi0bUHPzRM2AiEA7yZdeU5ta3ugu3ktE4je7IL95S5gH8FK1BYmWMZVduk",
+      "expect": "refused",
+      "reason": "malformed"
+    },
+    {
+      "name": "seven lines",
+      "why": "The signed at line is missing. Signed over this text.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497",
+      "statementUtf8Hex": "42414d2d434c49454e542d53544154454d454e542d310a68747470733a2f2f6170692e6578616d706c652e746573740a53616d706c65536572766963650a6a736f6e0a457865637574650a303738303034653130356232353331663836313736663566393238636464393636343664353264326435663739303732383462356361306365313434383439370a30373830303465313035623235333166383631373666356639323863646439363634366435326432643566373930373238346235636130636531343438343937",
+      "signingKey": "client-statement host",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3.MEUCIQC3lxowCWKjWybKUEaNjqffW60DonQe__01KtKuVq3ncgIgdriSiTj5-ZDr2eSxByNoiYumxId-bz0UZ804c_gEr8s",
+      "expect": "refused",
+      "reason": "malformed"
+    },
+    {
+      "name": "a header without the dot",
+      "why": "The header is <statement>.<signature>.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "expectedList": null,
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "nowUnixSeconds": 1790000000
+      },
+      "body": "served",
+      "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDAMEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+      "expect": "refused",
+      "reason": "malformed"
+    }
+  ],
+  "sequences": [
+    {
+      "name": "a time too far ahead is refused and not remembered",
+      "why": "Had the first time been remembered, the second statement (older than it, another body) would be refused by check 6.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "signingKey": "client-statement host"
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790003600",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDM2MDA.MEUCICbDAOQiLKFBPy3UqddzKJuUDOmkP7JQYEy7vWYC2t9KAiEAo0dy3Gv569u4XtFAiTAQ1gSp4VtHVaLyEnELuY6DxlE",
+          "expect": "refused",
+          "reason": "future"
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n1789999940",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMjJjZjZhYTBmYzc4ZDE4YjFmNDUzZTM1YjY4Mzg4MTMyY2U0ZDcwYTQ5OGY2ZDczNWMzNzBhNjI1Yjc0NWU3OAoyMmNmNmFhMGZjNzhkMThiMWY0NTNlMzViNjgzODgxMzJjZTRkNzBhNDk4ZjZkNzM1YzM3MGE2MjViNzQ1ZTc4CjE3ODk5OTk5NDA.MEQCICa7N4URKiWDVG7R90sdSzLrduRMYBLRx2sVrg31CM_rAiAZaDXa_16wb14YCAb-pZZlA1033xJ_7Ixpu54fGm_9OA",
+          "expect": "accepted"
+        }
+      ]
+    },
+    {
+      "name": "an older statement with the same body is accepted",
+      "why": "Two copies of one host signed the same body seconds apart.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "signingKey": "client-statement host"
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+          "expect": "accepted"
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1789999990",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3ODk5OTk5OTA.MEQCIAR9NiDu6xN91WYYJ1pEc3UHnfpcYAyNgepn-BGPuHEdAiAsScUruO1Owo6JZ2OMxB2vF4KP9K9lS0oVAyWct0ZvCQ",
+          "expect": "accepted"
+        }
+      ]
+    },
+    {
+      "name": "an older statement with another body is refused",
+      "why": "A replay of an older build after a newer one was accepted. Check 6.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "signingKey": "client-statement host"
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+          "expect": "accepted"
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n1789999990",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMjJjZjZhYTBmYzc4ZDE4YjFmNDUzZTM1YjY4Mzg4MTMyY2U0ZDcwYTQ5OGY2ZDczNWMzNzBhNjI1Yjc0NWU3OAoyMmNmNmFhMGZjNzhkMThiMWY0NTNlMzViNjgzODgxMzJjZTRkNzBhNDk4ZjZkNzM1YzM3MGE2MjViNzQ1ZTc4CjE3ODk5OTk5OTA.MEYCIQC1S99X58Xf8V_m7aKv8ycCo87a2h1uvYzzQBP7GL9ILgIhANCOCaXEH3BSKyWDSQeM5Y4DGgPZDBO7rvkeH9-4Rj37",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "a newer statement is accepted",
+      "why": "A restart or rollback signs with a newer time.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "signingKey": "client-statement host"
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+          "expect": "accepted"
+        },
+        {
+          "nowUnixSeconds": 1790000060,
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n1790000060",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMjJjZjZhYTBmYzc4ZDE4YjFmNDUzZTM1YjY4Mzg4MTMyY2U0ZDcwYTQ5OGY2ZDczNWMzNzBhNjI1Yjc0NWU3OAoyMmNmNmFhMGZjNzhkMThiMWY0NTNlMzViNjgzODgxMzJjZTRkNzBhNDk4ZjZkNzM1YzM3MGE2MjViNzQ1ZTc4CjE3OTAwMDAwNjA.MEUCIHC9J9yzkhM5PlL6k6xyu8xCGyRGkeKQgO9tM4B4d6cRAiEA_r6QTbBbMnPHDGUdMVtAwi5WFun0B8UUt0mzNRa-wb0",
+          "expect": "accepted"
+        }
+      ]
+    },
+    {
+      "name": "times are remembered per list",
+      "why": "An older statement for another list is judged against that list only.",
+      "client": {
+        "configuredAudience": "https://api.example.test",
+        "askedService": "SampleService",
+        "askedLanguage": "json",
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ],
+        "signingKey": "client-statement host"
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n078004e105b2531f86176f5f928cdd96646d52d2d5f7907284b5ca0ce1448497\n1790000000",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKMDc4MDA0ZTEwNWIyNTMxZjg2MTc2ZjVmOTI4Y2RkOTY2NDZkNTJkMmQ1Zjc5MDcyODRiNWNhMGNlMTQ0ODQ5NwowNzgwMDRlMTA1YjI1MzFmODYxNzZmNWY5MjhjZGQ5NjY0NmQ1MmQyZDVmNzkwNzI4NGI1Y2EwY2UxNDQ4NDk3CjE3OTAwMDAwMDA.MEYCIQDb9I288J5uWELFz4T1suhK4zj9MUD_HsHmoIU3zpxT7wIhAL66bWnSn4R9zrqFKWUtfa7N20K6E9oLQeJtHUu8TUwY",
+          "expect": "accepted"
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nRead\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n22cf6aa0fc78d18b1f453e35b68388132ce4d70a498f6d735c370a625b745e78\n1789999990",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uClJlYWQKMjJjZjZhYTBmYzc4ZDE4YjFmNDUzZTM1YjY4Mzg4MTMyY2U0ZDcwYTQ5OGY2ZDczNWMzNzBhNjI1Yjc0NWU3OAoyMmNmNmFhMGZjNzhkMThiMWY0NTNlMzViNjgzODgxMzJjZTRkNzBhNDk4ZjZkNzM1YzM3MGE2MjViNzQ1ZTc4CjE3ODk5OTk5OTA.MEYCIQDi3MigxUj_merx804hGK5K6rUw4129RHrdXQypQ5i7mgIhANlRe-DXA8pIAUIoaP8hsRfomDyKIBkra0ivvdBvwqMs",
+          "expect": "accepted"
+        }
+      ]
+    }
+  ]
+}

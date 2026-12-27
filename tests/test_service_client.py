@@ -1,0 +1,694 @@
+"""Service clients built from a bam-service-description/1 description after its BAM-CLIENT-STATEMENT-1 check.
+
+The statement and description vectors are bam.protocol's (tests/vectors/clients, see SOURCE.md there). The rest
+covers what bam.py#7 asks for beyond the vectors: how a call goes through ActorClient.invoke, how refusals and replies
+without the format header are reported, the time rules, a change of list, peer descriptions and the remembered times
+kept beside the pin.
+"""
+import base64
+import datetime
+import json
+import os
+import tempfile
+import unittest
+from decimal import Decimal
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+
+from bam_py import (
+    ActorClient,
+    BamError,
+    ClientStatementRefused,
+    FileHostPins,
+    HostPins,
+    MemoryActorKeyStore,
+    OperationOutcomeUnknown,
+    Response,
+    ServiceDescriptionRefused,
+    StatementExpectation,
+    VerifiedServiceDescription,
+    WireValueError,
+    b64url_encode,
+    create_service_client,
+    fetch_service_description,
+    read_service_description,
+    verify_client_statement,
+    verify_service_description,
+)
+from bam_py.client_statement import FUTURE_LIMIT_SECONDS, STATEMENT_TAG
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _load(name):
+    with open(os.path.join(HERE, "vectors", "clients", name), "rb") as handle:
+        return json.loads(handle.read().decode("utf-8"))
+
+
+STATEMENTS = _load("client-statement.json")
+DESCRIPTIONS = _load("service-description.json")
+BODIES = {name: base64.b64decode(value) for name, value in STATEMENTS["bodies"].items()}
+DOCUMENTS = {entry["name"]: entry for entry in DESCRIPTIONS["documents"]}
+KEYS = {key["name"]: key for key in STATEMENTS["keys"]}
+ALL_SPKI = [base64.b64decode(key["spkiNamedCurveBase64"]) for key in STATEMENTS["keys"]]
+HOST = KEYS["client-statement host"]
+AUDIENCE = "https://api.example.test"
+SERVICE = "SampleService"
+NOW = 1790000000
+
+
+def host_private_key(key=HOST):
+    return ec.derive_private_key(int(key["privateScalarHex"], 16), ec.SECP256R1())
+
+
+def statement_header(body, signed_at, list_name="Execute", audience=AUDIENCE, service=SERVICE, language="json",
+                     key=HOST, description_hash=None):
+    import hashlib
+    body_hash = hashlib.sha256(body).hexdigest()
+    text = "\n".join([STATEMENT_TAG, audience, service, language, list_name, body_hash,
+                      description_hash or body_hash, str(signed_at)]).encode("utf-8")
+    signature = host_private_key(key).sign(text, ec.ECDSA(hashes.SHA256()))
+    return b64url_encode(text) + "." + b64url_encode(signature)
+
+
+def pins_for(fingerprints, audience=AUDIENCE, pins=None):
+    pins = pins or HostPins()
+    pins.pin(audience, fingerprints[0], fingerprints[1] if len(fingerprints) > 1 else None)
+    return pins
+
+
+def expectation(client):
+    return StatementExpectation(client["configuredAudience"], client["askedService"], client["askedLanguage"],
+                                client.get("expectedList"))
+
+
+def body_of(case):
+    return BODIES[case["body"]]
+
+
+class StatementVectors(unittest.TestCase):
+    """Every accepted case passes and reports its list; every refused case is refused by the check it names."""
+
+    def test_accepted_statements_pass_and_report_the_list(self):
+        self.assertTrue(STATEMENTS["accepted"])
+        for case in STATEMENTS["accepted"]:
+            with self.subTest(case["name"]):
+                client = case["client"]
+                check = verify_client_statement(case["header"], body_of(case), expectation(client), ALL_SPKI,
+                                                pins_for(client["pinnedFingerprints"]), client["nowUnixSeconds"])
+                self.assertEqual(check.list, case["reportedList"])
+                self.assertEqual(check.statement.audience, client["configuredAudience"])
+                self.assertIsNone(check.list_change)
+
+    def test_refused_statements_are_refused_by_the_check_they_name(self):
+        self.assertTrue(STATEMENTS["refused"])
+        for case in STATEMENTS["refused"]:
+            with self.subTest(case["name"]):
+                client = case["client"]
+                pins = pins_for(client["pinnedFingerprints"])
+                with self.assertRaises(ClientStatementRefused) as refused:
+                    verify_client_statement(case["header"], body_of(case), expectation(client), ALL_SPKI, pins,
+                                            client["nowUnixSeconds"])
+                self.assertEqual(refused.exception.reason, case["reason"])
+                # Nothing refused is remembered.
+                self.assertIsNone(pins.accepted(AUDIENCE, SERVICE, "json", "Execute"))
+
+    def test_sequences_behave_as_listed(self):
+        self.assertTrue(STATEMENTS["sequences"])
+        for sequence in STATEMENTS["sequences"]:
+            pins = pins_for(sequence["client"]["pinnedFingerprints"])
+            for index, step in enumerate(sequence["steps"]):
+                with self.subTest(sequence["name"], step=index):
+                    client = dict(sequence["client"], expectedList=step["expectedList"])
+                    run = lambda: verify_client_statement(step["header"], body_of(step), expectation(client),
+                                                          ALL_SPKI, pins, step["nowUnixSeconds"])
+                    if step["expect"] == "accepted":
+                        run()
+                    else:
+                        with self.assertRaises(ClientStatementRefused) as refused:
+                            run()
+                        self.assertEqual(refused.exception.reason, step["reason"])
+
+    def test_the_first_case_names_its_key_body_and_signature(self):
+        first = STATEMENTS["accepted"][0]
+        import hashlib
+        self.assertEqual(hashlib.sha256(BODIES["served"]).hexdigest(), first["bodySha256"])
+        self.assertEqual(first["header"].split(".")[1],
+                         b64url_encode(bytes.fromhex(first["signatureDerHex"])))
+        self.assertEqual(first["statement"].encode("utf-8").hex(), first["statementUtf8Hex"])
+
+    def test_only_pinned_keys_are_used(self):
+        case = STATEMENTS["accepted"][0]
+        stranger = KEYS["client-statement stranger"]["fingerprint"]
+        with self.assertRaises(ClientStatementRefused) as refused:
+            verify_client_statement(case["header"], BODIES["served"], expectation(case["client"]), ALL_SPKI,
+                                    pins_for([stranger]), NOW)
+        self.assertEqual(refused.exception.reason, "signature")
+
+    def test_a_host_with_no_pin_is_refused_and_nothing_is_pinned(self):
+        case = STATEMENTS["accepted"][0]
+        pins = HostPins()
+        with self.assertRaises(ClientStatementRefused) as refused:
+            verify_client_statement(case["header"], BODIES["served"], expectation(case["client"]), ALL_SPKI, pins, NOW)
+        self.assertEqual(refused.exception.reason, "signature")
+        self.assertIn("pinned", str(refused.exception))
+        self.assertEqual(pins.fingerprints(AUDIENCE), ())
+
+
+class DescriptionVectors(unittest.TestCase):
+    def test_documents_read_from_their_bytes(self):
+        for name, entry in DOCUMENTS.items():
+            with self.subTest(name):
+                body = base64.b64decode(entry["bodyBase64"])
+                import hashlib
+                self.assertEqual(hashlib.sha256(body).hexdigest(), entry["sha256"])
+                description = read_service_description(body)
+                self.assertEqual(description.name, SERVICE)
+                self.assertEqual([operation.name for operation in description.operations],
+                                 [operation["name"] for operation in entry["description"]["operations"]])
+                self.assertEqual(sorted(declared.name for declared in description.types),
+                                 sorted(declared["name"] for declared in entry["description"]["types"]))
+
+    def test_served_body_is_the_body_the_statements_sign(self):
+        self.assertEqual(base64.b64decode(DOCUMENTS["served"]["bodyBase64"]), BODIES["served"])
+        self.assertEqual(base64.b64decode(DOCUMENTS["previous"]["bodyBase64"]), BODIES["previous"])
+
+    def test_every_accepted_json_vector_verifies_and_builds_a_client(self):
+        for case in STATEMENTS["accepted"]:
+            if case["client"]["askedLanguage"] != "json":
+                continue
+            with self.subTest(case["name"]):
+                client = case["client"]
+                verified = verify_service_description(body_of(case), case["header"], SERVICE,
+                                                      client["configuredAudience"], ALL_SPKI,
+                                                      pins_for(client["pinnedFingerprints"]),
+                                                      client.get("expectedList"), client["nowUnixSeconds"])
+                self.assertEqual(verified.list, case["reportedList"])
+                built = create_service_client(actor(), verified)
+                for operation in ("Echo", "GetOrder", "ListOrders", "MarkShipped", "PlaceOrder"):
+                    self.assertTrue(callable(getattr(built, operation)))
+                self.assertFalse(hasattr(built, "CancelOrder"))
+
+    def test_from_assembly_and_previous_build_once_signed(self):
+        for name, operations in (("fromAssembly", 6), ("previous", 4)):
+            with self.subTest(name):
+                body = base64.b64decode(DOCUMENTS[name]["bodyBase64"])
+                verified = verify_service_description(body, statement_header(body, NOW), SERVICE, AUDIENCE,
+                                                      ALL_SPKI, pins_for([HOST["fingerprint"]]), now=NOW)
+                built = create_service_client(actor(), verified)
+                self.assertEqual(len(built.description.operations), operations)
+
+    def test_refused_descriptions_pass_the_statement_and_are_refused_for_their_reason(self):
+        settings = DESCRIPTIONS["refusedStatementClient"]
+        self.assertTrue(DESCRIPTIONS["refused"])
+        for entry in DESCRIPTIONS["refused"]:
+            with self.subTest(entry["name"]):
+                body = base64.b64decode(entry["bodyBase64"])
+                pins = pins_for(settings["pinnedFingerprints"])
+                # The statement alone passes.
+                verify_client_statement(entry["statement"], body, StatementExpectation(
+                    settings["configuredAudience"], settings["askedService"], settings["askedLanguage"]),
+                    ALL_SPKI, pins_for(settings["pinnedFingerprints"]), settings["nowUnixSeconds"])
+                with self.assertRaises(ServiceDescriptionRefused) as refused:
+                    verify_service_description(body, entry["statement"], settings["askedService"],
+                                               settings["configuredAudience"], ALL_SPKI, pins,
+                                               settings["expectedList"], settings["nowUnixSeconds"])
+                self.assertEqual(refused.exception.reason, entry["reason"])
+
+    def test_a_peer_description_says_peer_clients_are_not_supported_yet(self):
+        entry = next(entry for entry in DESCRIPTIONS["refused"] if entry["reason"] == "kind")
+        with self.assertRaises(ServiceDescriptionRefused) as refused:
+            read_service_description(base64.b64decode(entry["bodyBase64"]))
+        self.assertIn("Peer clients aren't supported yet", str(refused.exception))
+
+    def test_a_description_for_another_service_is_refused(self):
+        document = dict(DOCUMENTS["served"]["description"], name="AdminService")
+        body = json.dumps(document, separators=(",", ":")).encode("utf-8")
+        with self.assertRaises(ServiceDescriptionRefused) as refused:
+            verify_service_description(body, statement_header(body, NOW), SERVICE, AUDIENCE, ALL_SPKI,
+                                       pins_for([HOST["fingerprint"]]), now=NOW)
+        self.assertIn(refused.exception.reason, ("name", "operation-identifier"))
+
+    def test_malformed_descriptions_are_refused(self):
+        served = DOCUMENTS["served"]["description"]
+        cases = {
+            "duplicate property": b'{"format":"bam-service-description/1","format":"x"}',
+            "byte-order mark": b"\xef\xbb\xbf" + BODIES["served"],
+            "not json": b"{",
+            "undeclared type": json.dumps(dict(served, types=[t for t in served["types"] if t["name"] != "Address"])),
+            "unknown primitive": json.dumps(dict(served, operations=[dict(served["operations"][0], returns={
+                "kind": "primitive", "type": "float128", "nullable": False})])),
+            "keyword member": json.dumps(dict(served, types=served["types"] + [
+                {"name": "Bad", "kind": "object", "members": [{"name": "from", "type": {
+                    "kind": "primitive", "type": "string", "nullable": False}}]}])),
+            "reserved operation name": json.dumps(dict(served, operations=[dict(
+                served["operations"][0], name="types", operationIdentifier="Bam.Sample.SampleService+types, Bam.Sample")])),
+        }
+        for name, body in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(ServiceDescriptionRefused):
+                    read_service_description(body.encode("utf-8") if isinstance(body, str) else body)
+
+
+# --- A stand-in host for the call path ------------------------------------------------------------------------------
+
+ORDER = {
+    "id": "o-1", "number": "9007199254740993", "status": "Shipped", "flags": ["Gift", "Express"],
+    "shipTo": {"line1": "1 Main St", "line2": None, "city": "Contoso", "postalCode": "98000"},
+    "billTo": None,
+    "lines": [{"sku": "A-1", "quantity": 2, "unitPrice": "12.50"}],
+    "placedAt": "2026-12-27T10:11:12.1234567+00:00", "shippedAt": None,
+    "tags": {"channel": "web"}, "note": None,
+}
+
+
+class StandInClientsHost:
+    """Serves /actor/server-key, /clients/<service>.json and /invoke the way a host with clients on does.
+    reply(envelope) gives the /invoke answer as (status, headers, body)."""
+
+    def __init__(self, body=None, header=None, reply=None):
+        self.body = BODIES["served"] if body is None else body
+        self.header = STATEMENTS["accepted"][0]["header"] if header is None else header
+        self.requests = []
+        self.reply = reply or (lambda envelope: (200, {"bam-wire-format": "bam-wire/1"}, json.dumps(ORDER).encode()))
+
+    def send(self, method, target, headers, body):
+        self.requests.append((method, target, dict(headers), body))
+        if target == "/actor/server-key":
+            return Response(200, {}, json.dumps({"current": {"publicKey": HOST["spkiBase64url"],
+                                                             "fingerprint": "not read"}}).encode())
+        if target == "/clients/SampleService.json":
+            return Response(200, {"bam-client-statement": self.header, "content-type": "application/json"}, self.body)
+        if target == "/invoke":
+            status, reply_headers, reply_body = self.reply(json.loads(body))
+            return Response(status, reply_headers, reply_body)
+        return Response(404, {}, b"")
+
+    def invokes(self):
+        return [json.loads(body) for method, target, headers, body in self.requests if target == "/invoke"]
+
+
+def actor(host=None, origin=AUDIENCE):
+    return ActorClient(origin, "ada", MemoryActorKeyStore(), audience=origin, transport=host or StandInClientsHost(),
+                       server_tokens=False, clock=lambda: NOW)
+
+
+def built_client(host=None, pins=None):
+    host = host or StandInClientsHost()
+    client = actor(host)
+    pins = pins or pins_for([HOST["fingerprint"]])
+    verified = fetch_service_description(client, SERVICE, pins, clock=lambda: NOW)
+    return host, create_service_client(client, verified)
+
+
+class CallPath(unittest.TestCase):
+    def test_fetches_verifies_and_calls_through_actor_invoke(self):
+        host, sample = built_client()
+        order = sample.GetOrder(9007199254740993)
+        sent = host.invokes()[-1]
+        self.assertEqual(sent, {"OperationIdentifier": "Bam.Sample.SampleService+GetOrder, Bam.Sample",
+                                "Arguments": {"number": "9007199254740993"}, "Format": "bam-wire/1"})
+        method, target, headers, _ = host.requests[-1]
+        self.assertEqual((method, target), ("POST", "/invoke"))
+        self.assertTrue(headers["Authorization"].startswith("Bearer "))
+        self.assertIn("X-Bam-Body-Signature", headers)  # the request proof the actor client signs
+        self.assertIsInstance(order, sample.types.Order)
+        self.assertEqual(order.number, 9007199254740993)
+        self.assertIs(order.status, sample.types.OrderStatus.Shipped)
+        self.assertEqual(order.flags, ["Gift", "Express"])
+        self.assertEqual(order.lines[0].unitPrice, Decimal("12.50"))
+        self.assertIsInstance(order.lines[0].unitPrice, Decimal)
+        self.assertEqual(order.placedAt, datetime.datetime(2026, 12, 27, 10, 11, 12, 123456, datetime.timezone.utc))
+        self.assertIsNone(order.billTo)
+        self.assertEqual(order.shipTo.city, "Contoso")
+
+    def test_the_description_fetch_is_the_actors_signed_request(self):
+        host, _ = built_client()
+        method, target, headers, _ = next(request for request in host.requests if request[1].startswith("/clients"))
+        self.assertEqual((method, target), ("GET", "/clients/SampleService.json"))
+        self.assertTrue(headers["Authorization"].startswith("Bearer "))
+
+    def test_arguments_are_written_in_bam_wire(self):
+        host, sample = built_client()
+        types = sample.types
+        sample.PlaceOrder(types.Address("1 Main St", None, "Contoso", "98000"),
+                          [types.OrderLine("A-1", 2, Decimal("12.50")), {"sku": "B", "quantity": 1,
+                                                                         "unitPrice": Decimal("0.1")}],
+                          ["Gift"], None)
+        self.assertEqual(host.invokes()[-1]["Arguments"], {
+            "shipTo": {"line1": "1 Main St", "line2": None, "city": "Contoso", "postalCode": "98000"},
+            "lines": [{"sku": "A-1", "quantity": 2, "unitPrice": "12.50"}, {"sku": "B", "quantity": 1,
+                                                                            "unitPrice": "0.1"}],
+            "flags": ["Gift"], "note": None})
+        sample.ListOrders(status=types.OrderStatus.Pending, limit=5)
+        self.assertEqual(host.invokes()[-1]["Arguments"], {"status": "Pending", "limit": 5})
+
+    def test_a_void_operation_returns_none(self):
+        host, sample = built_client(StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"}, b"")))
+        self.assertIsNone(sample.MarkShipped(number=7))
+        self.assertEqual(host.invokes()[-1]["Arguments"], {"number": "7"})
+
+    def test_bad_arguments_are_refused_before_anything_is_sent(self):
+        host, sample = built_client()
+        before = len(host.requests)
+        for call in (lambda: sample.GetOrder(2 ** 63), lambda: sample.GetOrder("1"), lambda: sample.GetOrder(True),
+                     lambda: sample.ListOrders("Lost", 1), lambda: sample.ListOrders(None, 2 ** 31),
+                     lambda: sample.PlaceOrder({"line1": "x"}, [], [], None),
+                     lambda: sample.PlaceOrder(sample.types.Address("a", None, "b", "c"),
+                                               [{"sku": "A", "quantity": 1, "unitPrice": 0.1}], [], None),
+                     lambda: sample.Echo(None)):
+            with self.assertRaises(WireValueError):
+                call()
+        with self.assertRaises(TypeError):
+            sample.Echo()
+        self.assertEqual(len(host.requests), before)
+
+    def test_a_refusal_reaches_the_caller_with_status_and_reason_without_the_format_header(self):
+        for status in (400, 403, 461, 500, 503):
+            with self.subTest(status):
+                host, sample = built_client(StandInClientsHost(reply=lambda e, status=status: (
+                    status, {"content-type": "application/problem+json"},
+                    json.dumps({"detail": "Not today."}).encode())))
+                with self.assertRaises(BamError) as refused:
+                    sample.Echo("hi")
+                self.assertNotIsInstance(refused.exception, OperationOutcomeUnknown)
+                self.assertEqual((refused.exception.status, refused.exception.detail), (status, "Not today."))
+
+    def test_a_200_without_the_format_header_may_have_run_and_is_not_retried(self):
+        for headers in ({}, {"bam-wire-format": "bam-wire/2"}):
+            with self.subTest(headers):
+                host, sample = built_client(StandInClientsHost(reply=lambda e, headers=headers: (
+                    200, headers, json.dumps("hi").encode())))
+                with self.assertRaises(OperationOutcomeUnknown) as unknown:
+                    sample.Echo("hi")
+                self.assertIn("may have run", str(unknown.exception))
+                self.assertEqual(len(host.invokes()), 1)
+
+    def test_a_result_that_does_not_fit_the_description_is_refused(self):
+        bad = dict(ORDER, number=9007199254740993)  # a JSON number, not text
+        _, sample = built_client(StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"},
+                                                                       json.dumps(bad).encode())))
+        with self.assertRaises(WireValueError):
+            sample.GetOrder(1)
+
+    def test_invoke_without_a_wire_format_is_unchanged(self):
+        host = StandInClientsHost(reply=lambda e: (200, {}, b'{"Greeting":"hi"}'))
+        self.assertEqual(actor(host).invoke("Sample.Greeter+Greet, Sample", {"name": "Ada"}), {"Greeting": "hi"})
+        self.assertNotIn("Format", host.invokes()[-1])
+
+    def test_a_refused_fetch_is_a_bam_error(self):
+        host = StandInClientsHost()
+        host.send = lambda method, target, headers, body: Response(404, {}, b"")
+        with self.assertRaises(BamError) as refused:
+            fetch_service_description(actor(host), SERVICE, pins_for([HOST["fingerprint"]]), clock=lambda: NOW)
+        self.assertEqual(refused.exception.status, 404)
+
+    def test_a_service_name_that_is_not_a_name_is_refused_before_fetching(self):
+        host = StandInClientsHost()
+        with self.assertRaises(ValueError):
+            fetch_service_description(actor(host), "../admin", pins_for([HOST["fingerprint"]]))
+        self.assertEqual(host.requests, [])
+
+
+class OnlyFromAVerifiedDescription(unittest.TestCase):
+    def test_a_parsed_object_is_refused(self):
+        description = read_service_description(BODIES["served"])
+        for given in (description, DOCUMENTS["served"]["description"], BODIES["served"]):
+            with self.assertRaises(TypeError):
+                create_service_client(actor(), given)
+
+    def test_a_verified_description_cannot_be_made_by_hand(self):
+        with self.assertRaises(TypeError):
+            VerifiedServiceDescription(read_service_description(BODIES["served"]), BODIES["served"], None)
+
+    def test_a_description_signed_for_another_host_is_refused(self):
+        _, sample = built_client()
+        other = actor(origin="https://elsewhere.example.test")
+        with self.assertRaises(ServiceDescriptionRefused) as refused:
+            create_service_client(other, sample.verified)
+        self.assertEqual(refused.exception.reason, "audience")
+
+    def test_a_statement_for_another_host_is_refused_at_fetch(self):
+        host = StandInClientsHost(header=statement_header(BODIES["served"], NOW, audience="https://elsewhere.example.test"))
+        with self.assertRaises(ClientStatementRefused) as refused:
+            fetch_service_description(actor(host), SERVICE, pins_for([HOST["fingerprint"]]), clock=lambda: NOW)
+        self.assertEqual(refused.exception.reason, "audience")
+
+    def test_the_expected_list_is_enforced_at_fetch(self):
+        with self.assertRaises(ClientStatementRefused) as refused:
+            fetch_service_description(actor(), SERVICE, pins_for([HOST["fingerprint"]]), expected_list="Read",
+                                      clock=lambda: NOW)
+        self.assertEqual(refused.exception.reason, "list")
+
+
+class TimeRules(unittest.TestCase):
+    def verify(self, pins, body, signed_at, now=NOW, list_name="Execute"):
+        return verify_service_description(body, statement_header(body, signed_at, list_name), SERVICE, AUDIENCE,
+                                          ALL_SPKI, pins, now=now)
+
+    def test_a_statement_too_far_ahead_is_refused_and_never_remembered(self):
+        pins = pins_for([HOST["fingerprint"]])
+        with self.assertRaises(ClientStatementRefused) as refused:
+            self.verify(pins, BODIES["served"], NOW + FUTURE_LIMIT_SECONDS + 1)
+        self.assertEqual(refused.exception.reason, "future")
+        self.assertIsNone(pins.accepted(AUDIENCE, SERVICE, "json", "Execute"))
+        self.verify(pins, BODIES["served"], NOW + FUTURE_LIMIT_SECONDS)  # inclusive
+
+    def test_an_older_statement_with_the_same_body_never_moves_the_time_back(self):
+        pins = pins_for([HOST["fingerprint"]])
+        self.verify(pins, BODIES["served"], NOW)
+        self.verify(pins, BODIES["served"], NOW - 100)
+        self.assertEqual(pins.accepted(AUDIENCE, SERVICE, "json", "Execute").signed_at, NOW)
+        with self.assertRaises(ClientStatementRefused) as refused:
+            self.verify(pins, BODIES["previous"], NOW - 50)
+        self.assertEqual(refused.exception.reason, "older")
+
+    def test_copies_of_one_host_started_at_different_times_do_not_lock_the_client_out(self):
+        pins = pins_for([HOST["fingerprint"]])
+        started = [NOW - 3600, NOW - 60, NOW - 1800]  # three copies, each signed the same body when it started
+        for _ in range(3):
+            for signed_at in started:
+                self.verify(pins, BODIES["served"], signed_at)
+        self.assertEqual(pins.accepted(AUDIENCE, SERVICE, "json", "Execute").signed_at, NOW - 60)
+        # A new build rolls out: its copies sign a new body later, and the old copies' older time with the old body
+        # is then refused, which is the check doing its job.
+        self.verify(pins, BODIES["previous"], NOW)
+        with self.assertRaises(ClientStatementRefused):
+            self.verify(pins, BODIES["served"], NOW - 60)
+
+
+class ListChanges(unittest.TestCase):
+    def verify(self, pins, body, signed_at, list_name):
+        return verify_service_description(body, statement_header(body, signed_at, list_name), SERVICE, AUDIENCE,
+                                          ALL_SPKI, pins, now=NOW)
+
+    def test_a_change_of_list_is_shown_naming_both_and_not_refused(self):
+        pins = pins_for([HOST["fingerprint"]])
+        first = self.verify(pins, BODIES["served"], NOW, "Execute")
+        self.assertIsNone(first.list_change)
+        # Older than the Execute statement and another body: check 6 starts fresh for Read.
+        changed = self.verify(pins, BODIES["previous"], NOW - 100, "Read")
+        self.assertEqual(changed.list, "Read")
+        self.assertEqual((changed.list_change.previous, changed.list_change.current), ("Execute", "Read"))
+        again = self.verify(pins, BODIES["previous"], NOW - 100, "Read")
+        self.assertIsNone(again.list_change)
+        back = self.verify(pins, BODIES["served"], NOW, "Execute")
+        self.assertEqual((back.list_change.previous, back.list_change.current), ("Read", "Execute"))
+
+    def test_the_change_is_per_host_service_and_language(self):
+        pins = pins_for([HOST["fingerprint"]])
+        self.verify(pins, BODIES["served"], NOW, "Execute")
+        source = b"export const service = 1;\n"
+        check = verify_client_statement(
+            statement_header(source, NOW, "Read", language="js", description_hash="0" * 64), source,
+            StatementExpectation(AUDIENCE, SERVICE, "js"), ALL_SPKI, pins, NOW)
+        self.assertIsNone(check.list_change)
+
+
+class PinsAndRememberedTimes(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = os.path.join(directory.name, "pins.json")
+
+    def verify(self, pins, body, signed_at, list_name="Execute"):
+        return verify_service_description(body, statement_header(body, signed_at, list_name), SERVICE, AUDIENCE,
+                                          ALL_SPKI, pins, now=NOW)
+
+    def test_the_remembered_time_is_kept_beside_the_pin_per_list(self):
+        pins = FileHostPins(self.path)
+        pins.pin(AUDIENCE, HOST["fingerprint"])
+        self.verify(pins, BODIES["served"], NOW, "Execute")
+        self.verify(pins, BODIES["served"], NOW - 10, "Read")
+        reread = FileHostPins(self.path)
+        self.assertEqual(reread.accepted(AUDIENCE, SERVICE, "json", "Execute").signed_at, NOW)
+        self.assertEqual(reread.accepted(AUDIENCE, SERVICE, "json", "Read").signed_at, NOW - 10)
+        with open(self.path, encoding="utf-8") as handle:
+            stored = json.load(handle)["hosts"][AUDIENCE]
+        self.assertEqual(stored["current"], HOST["fingerprint"])
+        self.assertEqual(len(stored["accepted"]), 2)
+        with self.assertRaises(ClientStatementRefused):
+            self.verify(reread, BODIES["previous"], NOW - 5, "Execute")
+
+    def test_removing_the_pin_entry_resets_the_remembered_time(self):
+        pins = FileHostPins(self.path)
+        pins.pin(AUDIENCE, HOST["fingerprint"])
+        self.verify(pins, BODIES["served"], NOW)
+        self.assertTrue(pins.remove(AUDIENCE))
+        self.assertEqual(pins.fingerprints(AUDIENCE), ())
+        pins.pin(AUDIENCE, HOST["fingerprint"])
+        self.assertIsNone(pins.accepted(AUDIENCE, SERVICE, "json", "Execute"))
+        self.verify(pins, BODIES["previous"], NOW - 100)
+
+    def test_changing_the_pins_keeps_the_remembered_time(self):
+        pins = HostPins()
+        pins.pin(AUDIENCE, HOST["fingerprint"])
+        self.verify(pins, BODIES["served"], NOW)
+        pins.pin(AUDIENCE, HOST["fingerprint"], KEYS["client-statement host next"]["fingerprint"])
+        self.assertEqual(pins.accepted(AUDIENCE, SERVICE, "json", "Execute").signed_at, NOW)
+
+    def test_nothing_is_pinned_on_first_use(self):
+        pins = FileHostPins(self.path)
+        with self.assertRaises(ClientStatementRefused):
+            fetch_service_description(actor(), SERVICE, pins, clock=lambda: NOW)
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_pins_are_checked(self):
+        pins = HostPins()
+        with self.assertRaises(ValueError):
+            pins.pin(AUDIENCE, "not a fingerprint")
+        with self.assertRaises(ValueError):
+            pins.pin("https://API.example.test/", HOST["fingerprint"])
+
+    def test_a_file_written_by_hand_is_read(self):
+        with open(self.path, "w", encoding="utf-8") as handle:
+            json.dump({"format": "bam-py-host-pins/1",
+                       "hosts": {AUDIENCE: {"current": HOST["fingerprint"].upper(), "next": None}}}, handle)
+        pins = FileHostPins(self.path)
+        self.assertEqual(pins.fingerprints(AUDIENCE), (HOST["fingerprint"],))
+        self.verify(pins, BODIES["served"], NOW)
+
+
+class WireValues(unittest.TestCase):
+    """Numbers, dates and bytes as bam-wire/1 writes them, through a client built from a small description."""
+
+    @classmethod
+    def setUpClass(cls):
+        primitives = ["byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong", "int128", "uint128",
+                      "float", "double", "decimal", "dateTime", "dateTimeOffset", "dateOnly", "timeOnly", "bytes",
+                      "char", "bool", "guid"]
+        cls.primitives = primitives
+        operations = [{"name": "Take" + name[0].upper() + name[1:], "access": "Read", "proof": "not-required",
+                       "operationIdentifier": "Bam.Sample.Values+Take%s, Bam.Sample" % (name[0].upper() + name[1:]),
+                       "parameters": [{"name": "value", "type": {"kind": "primitive", "type": name,
+                                                                 "nullable": False}}],
+                       "returns": {"kind": "primitive", "type": name, "nullable": False}} for name in primitives]
+        document = {"name": "Values", "kind": "web", "transports": ["http"], "operations": operations, "types": [],
+                    "format": "bam-service-description/1", "wireFormat": "bam-wire/1"}
+        cls.body = json.dumps(document, separators=(",", ":")).encode("utf-8")
+
+    def client(self, answer):
+        host = StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"}, json.dumps(answer).encode()))
+        client = actor(host)
+        verified = verify_service_description(self.body, statement_header(self.body, NOW, service="Values"), "Values",
+                                              AUDIENCE, ALL_SPKI, pins_for([HOST["fingerprint"]]), now=NOW)
+        return host, create_service_client(client, verified)
+
+    def sent(self, method, value, answer=None):
+        host, values = self.client(answer)
+        result = getattr(values, method)(value)
+        return host.invokes()[-1]["Arguments"]["value"], result
+
+    def test_integer_ranges_and_signs(self):
+        limits = {"byte": (0, 255), "sbyte": (-128, 127), "short": (-32768, 32767), "ushort": (0, 65535),
+                  "int": (-2 ** 31, 2 ** 31 - 1), "uint": (0, 2 ** 32 - 1), "long": (-2 ** 63, 2 ** 63 - 1),
+                  "ulong": (0, 2 ** 64 - 1), "int128": (-2 ** 127, 2 ** 127 - 1), "uint128": (0, 2 ** 128 - 1)}
+        for name, (low, high) in limits.items():
+            method = "Take" + name[0].upper() + name[1:]
+            text = name in ("long", "ulong", "int128", "uint128")
+            for good in (low, high):
+                with self.subTest(name, value=good):
+                    wire = str(good) if text else good
+                    self.assertEqual(self.sent(method, good, wire), (wire, good))
+            for bad in (low - 1, high + 1):
+                with self.subTest(name, value=bad):
+                    with self.assertRaises(WireValueError):
+                        self.sent(method, bad)
+                    with self.assertRaises(WireValueError):
+                        self.sent(method, low, str(bad) if text else bad)
+
+    def test_wide_integers_travel_only_as_text(self):
+        with self.assertRaises(WireValueError):
+            self.sent("TakeLong", 1, 1)
+        with self.assertRaises(WireValueError):
+            self.sent("TakeUint128", 1, "-1")
+        for bad in ("+1", "01", "1.0", " 1", "١"):
+            with self.subTest(bad), self.assertRaises(WireValueError):
+                self.sent("TakeUlong", 1, bad)
+        with self.assertRaises(WireValueError):
+            self.sent("TakeInt", 1, "1")
+
+    def test_decimal_is_text_and_never_float(self):
+        self.assertEqual(self.sent("TakeDecimal", Decimal("79228162514264337593543950335"), "0.10"),
+                         ("79228162514264337593543950335", Decimal("0.10")))
+        self.assertEqual(self.sent("TakeDecimal", Decimal("1E+3"), "1")[0], "1000")
+        for bad in (0.1, Decimal("NaN"), "0.1"):
+            with self.subTest(bad), self.assertRaises(WireValueError):
+                self.sent("TakeDecimal", bad)
+        with self.assertRaises(WireValueError):
+            self.sent("TakeDecimal", Decimal(1), 0.1)
+
+    def test_dates_drop_the_seventh_digit(self):
+        moment = datetime.datetime(2026, 12, 27, 1, 2, 3, 456789, datetime.timezone(datetime.timedelta(hours=-8)))
+        wire, result = self.sent("TakeDateTimeOffset", moment, "2026-12-27T01:02:03.4567891-08:00")
+        self.assertEqual(wire, "2026-12-27T01:02:03.456789-08:00")
+        self.assertEqual(result, moment)
+        self.assertEqual(self.sent("TakeDateTimeOffset", moment, "2026-12-27T09:02:03Z")[1],
+                         datetime.datetime(2026, 12, 27, 9, 2, 3, tzinfo=datetime.timezone.utc))
+        with self.assertRaises(WireValueError):
+            self.sent("TakeDateTimeOffset", moment.replace(tzinfo=None))
+        with self.assertRaises(WireValueError):
+            self.sent("TakeDateTimeOffset", moment, "2026-12-27T01:02:03")
+        self.assertEqual(self.sent("TakeDateTime", moment.replace(tzinfo=None), "2026-12-27T01:02:03.1234567")[1],
+                         datetime.datetime(2026, 12, 27, 1, 2, 3, 123456))
+        self.assertEqual(self.sent("TakeDateOnly", datetime.date(2026, 1, 2), "2026-01-02"),
+                         ("2026-01-02", datetime.date(2026, 1, 2)))
+        self.assertEqual(self.sent("TakeTimeOnly", datetime.time(1, 2, 3, 500000), "01:02:03.1234567"),
+                         ("01:02:03.5", datetime.time(1, 2, 3, 123456)))
+
+    def test_bytes_char_bool_and_text(self):
+        self.assertEqual(self.sent("TakeBytes", b"\x00\xff", "AP8="), ("AP8=", b"\x00\xff"))
+        with self.assertRaises(WireValueError):
+            self.sent("TakeBytes", b"", "AP8")
+        self.assertEqual(self.sent("TakeChar", "x", "y"), ("x", "y"))
+        with self.assertRaises(WireValueError):
+            self.sent("TakeChar", "xy")
+        self.assertEqual(self.sent("TakeBool", True, False), (True, False))
+        with self.assertRaises(WireValueError):
+            self.sent("TakeBool", 1)
+        self.assertEqual(self.sent("TakeDouble", 1.5, 2), (1.5, 2.0))
+        with self.assertRaises(WireValueError):
+            self.sent("TakeDouble", float("nan"))
+
+
+class HostKeys(unittest.TestCase):
+    def test_reads_current_and_next_and_ignores_the_stated_fingerprint(self):
+        next_key = KEYS["client-statement host next"]
+        host = StandInClientsHost()
+        host.send = lambda method, target, headers, body: Response(200, {}, json.dumps({
+            "current": {"publicKey": HOST["spkiBase64url"], "fingerprint": "0" * 64},
+            "next": {"publicKey": next_key["spkiBase64url"], "fingerprint": "0" * 64}}).encode())
+        from bam_py import fingerprint_of
+        self.assertEqual([fingerprint_of(key) for key in actor(host).host_keys()],
+                         [HOST["fingerprint"], next_key["fingerprint"]])
+
+    def test_an_unreadable_key_is_a_bam_error(self):
+        host = StandInClientsHost()
+        host.send = lambda method, target, headers, body: Response(200, {}, b'{"current":{"publicKey":"AAAA"}}')
+        with self.assertRaises(BamError):
+            actor(host).host_keys()
+
+
+if __name__ == "__main__":
+    unittest.main()

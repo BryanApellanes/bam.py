@@ -6,7 +6,8 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from .canonical import canonical_audience
-from .keys import ActorKeyStore
+from .encoding import b64url_decode
+from .keys import ActorKeyStore, load_public_key
 from .proof import ProofSigner
 from .token import client_token, decode_token
 from .transport import HttpTransport, Response, Transport
@@ -30,6 +31,13 @@ class BamError(Exception):
         self.status = status
         self.detail = detail
         self.retry_after = retry_after
+
+
+class OperationOutcomeUnknown(BamError):
+    """The host answered 200 without saying the reply is in the wire format the call asked for.
+
+    The operation may have run. The reply was not read, and the call is never retried automatically.
+    """
 
 
 def _field(document: Any, name: str) -> Any:
@@ -110,6 +118,13 @@ class ActorClient:
     ):
         if proof_version == 2 and proof_audience is None:
             proof_audience = _origin_of(origin)
+        if proof_audience is not None:
+            self.host_audience: str | None = proof_audience
+        else:
+            try:
+                self.host_audience = _origin_of(origin)
+            except ValueError:
+                self.host_audience = None
         self.handle = handle
         self._key_store = key_store
         self._audience = audience
@@ -202,15 +217,51 @@ class ActorClient:
             sent.update(self._proofs.sign(method, target, body))
         return token, self._transport.send(method, target, sent, body)
 
-    def invoke(self, operation: str, arguments: dict[str, Any] | None = None) -> Any:
+    def invoke(self, operation: str, arguments: dict[str, Any] | None = None, wire_format: str | None = None) -> Any:
         """Calls an operation the host serves and returns its result.
 
         operation is "<type full name>+<method name>, <assembly name>", for example
         "Sample.Greeter+Greet, Sample". Raises BamError for any answer but 200, and for a 200 whose
         body is not JSON. An empty 200 body gives None.
+
+        With wire_format (such as "bam-wire/1", which generated service clients ask for), the request carries it
+        as Format, and a 200 is read only when the reply's Bam-Wire-Format header names the same format. A 200
+        without it raises OperationOutcomeUnknown: the operation may have run, so it is not retried. A refusal is
+        BamError with the host's status and reason whatever its headers.
         """
-        body = json.dumps({"OperationIdentifier": operation, "Arguments": arguments or {}}).encode("utf-8")
+        envelope: dict[str, Any] = {"OperationIdentifier": operation, "Arguments": arguments or {}}
+        if wire_format is not None:
+            envelope["Format"] = wire_format
+        body = json.dumps(envelope).encode("utf-8")
         response = self.send("POST", self._invoke_path, body, {"Content-Type": _JSON})
         if response.status != 200:
             raise _error(response)
+        if wire_format is not None and (response.header("Bam-Wire-Format") or "").strip() != wire_format:
+            raise OperationOutcomeUnknown(200, "The host answered 200 without saying the reply is in %s, so the "
+                                          "operation may have run. The reply was not read and the call was not "
+                                          "retried." % wire_format)
         return _read_json(response, "the operation") if response.body.strip() else None
+
+    def host_keys(self, path: str = "/actor/server-key") -> tuple:
+        """The host keys /actor/server-key publishes (current, and next while a change is coming), as public keys.
+
+        The answer is only as trustworthy as the connection; a caller uses only the keys whose fingerprint its
+        operator pinned. The fingerprint the host states is not read: it is computed from each key.
+        """
+        response = self._transport.send("GET", path, {"Accept": _JSON}, b"")
+        if response.status != 200:
+            raise _error(response)
+        document = _read_json(response, "the host key request")
+        keys = []
+        for name in ("current", "next"):
+            entry = _field(document, name)
+            encoded = _field(entry, "publicKey")
+            if entry is None:
+                continue
+            try:
+                keys.append(load_public_key(b64url_decode(encoded)))
+            except (ValueError, TypeError):
+                raise BamError(response.status, "The host published a %s key that cannot be read." % name) from None
+        if not keys:
+            raise BamError(response.status, "The host published no key.")
+        return tuple(keys)
