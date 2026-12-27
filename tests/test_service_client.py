@@ -530,6 +530,27 @@ class TimeRules(unittest.TestCase):
             self.verify(pins, BODIES["served"], NOW - 60)
 
 
+    def test_the_same_body_exception_uses_only_the_newest_accepted_body(self):
+        pins = pins_for([HOST["fingerprint"]])
+        self.verify(pins, BODIES["served"], NOW - 100)     # A
+        self.verify(pins, BODIES["previous"], NOW)         # a newer B
+        with self.assertRaises(ClientStatementRefused) as refused:
+            self.verify(pins, BODIES["served"], NOW - 100)  # the old A again
+        self.assertEqual(refused.exception.reason, "older")
+        self.assertEqual(pins.accepted(AUDIENCE, SERVICE, "json", "Execute").body_sha256,
+                         __import__("hashlib").sha256(BODIES["previous"]).hexdigest())
+
+    def test_a_statement_refused_as_older_is_refused_again_when_resent(self):
+        pins = pins_for([HOST["fingerprint"]])
+        self.verify(pins, BODIES["served"], NOW)
+        header = statement_header(BODIES["previous"], NOW - 10)
+        for _ in range(2):
+            with self.assertRaises(ClientStatementRefused) as refused:
+                verify_service_description(BODIES["previous"], header, SERVICE, AUDIENCE, ALL_SPKI, pins, now=NOW)
+            self.assertEqual(refused.exception.reason, "older")
+        self.assertEqual(pins.accepted(AUDIENCE, SERVICE, "json", "Execute").signed_at, NOW)
+
+
 class ListChanges(unittest.TestCase):
     def verify(self, pins, body, signed_at, list_name):
         return verify_service_description(body, statement_header(body, signed_at, list_name), SERVICE, AUDIENCE,
@@ -548,6 +569,16 @@ class ListChanges(unittest.TestCase):
         self.assertIsNone(again.list_change)
         back = self.verify(pins, BODIES["served"], NOW, "Execute")
         self.assertEqual((back.list_change.from_list, back.list_change.to_list), ("Read", "Execute"))
+
+    def test_returning_to_an_earlier_list_uses_that_lists_time(self):
+        pins = pins_for([HOST["fingerprint"]])
+        self.verify(pins, BODIES["served"], NOW, "Execute")
+        self.verify(pins, BODIES["previous"], NOW - 100, "Read")
+        with self.assertRaises(ClientStatementRefused) as refused:
+            self.verify(pins, BODIES["previous"], NOW - 50, "Execute")
+        self.assertEqual(refused.exception.reason, "older")
+        returned = self.verify(pins, BODIES["served"], NOW, "Execute")
+        self.assertEqual(returned.list_change.as_dict(), {"from": "Read", "to": "Execute"})
 
     def test_the_change_is_per_host_service_and_language(self):
         pins = pins_for([HOST["fingerprint"]])
