@@ -52,7 +52,22 @@ from .account_key_entry import (
     is_canonical_spki,
 )
 from .canonical import body_digest, canonical_audience, compose, is_origin_form, is_well_formed_nonce, split_target
-from .client import ActorClient, BamError
+from .client import ActorClient, BamError, OperationOutcomeUnknown
+from .client_statement import (
+    FUTURE_LIMIT_SECONDS,
+    STATEMENT_HEADER,
+    STATEMENT_TAG,
+    AcceptedStatement,
+    ClientStatement,
+    ClientStatementRefused,
+    FileHostPins,
+    HostPins,
+    ListChange,
+    StatementCheck,
+    StatementExpectation,
+    read_statement,
+    verify_client_statement,
+)
 from .content_signature import (
     CHAIN_REF_OID,
     CONTENT_TAG,
@@ -111,8 +126,30 @@ from .keys import (
     verify,
 )
 from .proof import ProofSigner
+from .service_client import (
+    DESCRIPTION_FORMAT,
+    WIRE_FORMAT,
+    OperationDescription,
+    ServiceClient,
+    ServiceDescription,
+    ServiceDescriptionRefused,
+    VerifiedServiceDescription,
+    WireReplyError,
+    WireValueError,
+    create_service_client,
+    fetch_service_description,
+    read_service_description,
+    verify_service_description,
+)
 from .token import client_token, decode_token, encode_token, verify_token
-from .transport import DEFAULT_MAXIMUM_RESPONSE_BYTES, HttpTransport, Response, ResponseTooLarge, Transport
+from .transport import (
+    DEFAULT_MAXIMUM_RESPONSE_BYTES,
+    HttpTransport,
+    Response,
+    ResponseTooLarge,
+    Transport,
+    status_received,
+)
 from .webauthn import RelyingPartyEntry, RelyingPartyPolicy, challenge_for, is_supported_recovery_key, rp_tag
 
 __version__ = "0.1.0"
@@ -215,6 +252,7 @@ __all__ = [
     "ProofSigner",
     "Response",
     "ResponseTooLarge",
+    "status_received",
     "Transport",
     "RelyingPartyEntry",
     "RelyingPartyPolicy",
@@ -238,4 +276,31 @@ __all__ = [
     "split_target",
     "verify",
     "verify_token",
+    "OperationOutcomeUnknown",
+    "FUTURE_LIMIT_SECONDS",
+    "STATEMENT_HEADER",
+    "STATEMENT_TAG",
+    "AcceptedStatement",
+    "ClientStatement",
+    "ClientStatementRefused",
+    "FileHostPins",
+    "HostPins",
+    "ListChange",
+    "StatementCheck",
+    "StatementExpectation",
+    "read_statement",
+    "verify_client_statement",
+    "DESCRIPTION_FORMAT",
+    "WIRE_FORMAT",
+    "OperationDescription",
+    "ServiceClient",
+    "ServiceDescription",
+    "ServiceDescriptionRefused",
+    "VerifiedServiceDescription",
+    "WireReplyError",
+    "WireValueError",
+    "create_service_client",
+    "fetch_service_description",
+    "read_service_description",
+    "verify_service_description",
 ]

@@ -6,10 +6,11 @@ from typing import Any, Callable
 from urllib.parse import urlsplit
 
 from .canonical import canonical_audience
-from .keys import ActorKeyStore
+from .encoding import b64url_decode
+from .keys import ActorKeyStore, load_public_key
 from .proof import ProofSigner
 from .token import client_token, decode_token
-from .transport import HttpTransport, Response, Transport
+from .transport import HttpTransport, Response, Transport, status_received
 
 _JSON = "application/json"
 # Renew this long before the server token expires, so a request in flight is not caught by the expiry.
@@ -30,6 +31,22 @@ class BamError(Exception):
         self.status = status
         self.detail = detail
         self.retry_after = retry_after
+
+
+class OperationOutcomeUnknown(BamError):
+    """The host answered 200, but the answer can't be used: it doesn't say it is in the wire format the call asked
+    for, or (WireReplyError) it can't be read.
+
+    The operation may have run. The call is never retried automatically.
+    """
+
+
+class WireReplyError(OperationOutcomeUnknown):
+    """The host answered 200 to a call that asked for a wire format, and the answer can't be read or doesn't match
+    the description: the body isn't JSON, is cut off or empty where a result is described, the connection dropped
+    or timed out while it was arriving, or a value doesn't fit its described type. The operation may have run; the
+    call was not retried. Not a ValueError (nor service_client.WireValueError), so code that corrects an argument
+    and resends never catches it by accident. status is 200; __cause__ is the original error when there was one."""
 
 
 def _field(document: Any, name: str) -> Any:
@@ -91,6 +108,8 @@ class ActorClient:
     as its operator configured it (RequestProofAudience); it defaults to the origin of origin. Set
     proof_version=1 for a host that doesn't accept version 2 yet; it signs no audience, so proof_audience is refused
     with it. A host in Unicode is given in its xn-- form.
+    host_audience is the host's canonical origin: proof_audience when there is one, else the origin of origin (None
+    when that isn't a canonical origin). A service description's statement must name it.
     """
 
     def __init__(
@@ -110,6 +129,13 @@ class ActorClient:
     ):
         if proof_version == 2 and proof_audience is None:
             proof_audience = _origin_of(origin)
+        if proof_audience is not None:
+            self.host_audience: str | None = proof_audience
+        else:
+            try:
+                self.host_audience = _origin_of(origin)
+            except ValueError:
+                self.host_audience = None
         self.handle = handle
         self._key_store = key_store
         self._audience = audience
@@ -136,7 +162,7 @@ class ActorClient:
             "PublicRsaKeyPem": rsa_public_key_pem,
             "PublicEccKeyPem": self._key_store.public_key_pem(),
         }).encode("utf-8")
-        response = self._transport.send("POST", self._register_path, {"Content-Type": _JSON}, body)
+        response = self._post_own(self._register_path, body, "the registration")
         if response.status != 200:
             raise _error(response)
         handle = _field(_read_json(response, "the registration"), "keySetHandle")
@@ -159,7 +185,7 @@ class ActorClient:
     def _fetch_token(self) -> tuple[str, float]:
         proof = client_token(self._key_store, self.handle, self._audience, now=self._clock())
         body = json.dumps({"ClientToken": proof}).encode("utf-8")
-        response = self._transport.send("POST", self._token_path, {"Content-Type": _JSON}, body)
+        response = self._post_own(self._token_path, body, "the token request")
         if response.status != 200:
             raise _error(response)
         token = _field(_read_json(response, "the token request"), "token")
@@ -170,6 +196,20 @@ class ActorClient:
             return token, float(decode_token(token)["exp"])
         except ValueError:
             raise BamError(response.status, "The host answered with a token that cannot be read.") from None
+
+    def _post_own(self, path: str, body: bytes, what: str) -> Response:
+        """Posts one of the client's own requests (registration, token). A transport error raised after the status
+        arrived becomes a BamError that names this reply, chained to the original, and carries no status_received
+        mark: the mark stays the reply to the request a caller sent, so invoke never reports a cut-off token reply
+        as the operation's own. An error before any status is the transport's, as it is."""
+        try:
+            return self._transport.send("POST", path, {"Content-Type": _JSON}, body)
+        except Exception as error:
+            status = status_received(error)
+            if status is None:
+                raise
+            raise BamError(status, "The host's answer to %s couldn't be read (%s)." % (what, type(error).__name__)) \
+                from error
 
     def send(
         self,
@@ -202,15 +242,86 @@ class ActorClient:
             sent.update(self._proofs.sign(method, target, body))
         return token, self._transport.send(method, target, sent, body)
 
-    def invoke(self, operation: str, arguments: dict[str, Any] | None = None) -> Any:
+    def invoke(self, operation: str, arguments: dict[str, Any] | None = None, wire_format: str | None = None,
+               expects_result: bool = False) -> Any:
         """Calls an operation the host serves and returns its result.
 
         operation is "<type full name>+<method name>, <assembly name>", for example
         "Sample.Greeter+Greet, Sample". Raises BamError for any answer but 200, and for a 200 whose
         body is not JSON. An empty 200 body gives None.
+
+        With wire_format (such as "bam-wire/1", which generated service clients ask for), the request carries it
+        as Format, and a 200 is read only when the reply's Bam-Wire-Format header names the same format. A 200
+        without it raises OperationOutcomeUnknown: the operation may have run, so it is not retried. A refusal is
+        BamError with the host's status and reason whatever its headers.
+
+        Also with wire_format, a 200 whose body can't be read raises WireReplyError (an OperationOutcomeUnknown),
+        with the original error as __cause__: a body that isn't JSON or UTF-8, is cut off, nests too deeply or holds
+        a number Python won't read; a connection that drops, or a read that times out, after the status arrived;
+        and, with expects_result, an empty body. Without wire_format, /invoke's own reply is read as before.
+
+        Only the reply to /invoke counts: a token reply that stalls, is cut off or is too big after its status,
+        fetched before /invoke or again after a 401, is a plain BamError naming the token request, with the
+        transport's error as __cause__, with or without wire_format; /invoke was not sent then.
+
+        An error raised before any status arrived is whatever the transport raises; the operation may have run
+        then too. A BamError's status says what the host answered, not that the operation didn't run.
         """
-        body = json.dumps({"OperationIdentifier": operation, "Arguments": arguments or {}}).encode("utf-8")
-        response = self.send("POST", self._invoke_path, body, {"Content-Type": _JSON})
+        envelope: dict[str, Any] = {"OperationIdentifier": operation, "Arguments": arguments or {}}
+        if wire_format is not None:
+            envelope["Format"] = wire_format
+        body = json.dumps(envelope).encode("utf-8")
+        if wire_format is None:
+            response = self.send("POST", self._invoke_path, body, {"Content-Type": _JSON})
+            if response.status != 200:
+                raise _error(response)
+            return _read_json(response, "the operation") if response.body.strip() else None
+        try:
+            response = self.send("POST", self._invoke_path, body, {"Content-Type": _JSON})
+        except Exception as error:
+            if status_received(error) == 200:
+                raise WireReplyError(200, "The host answered 200, and its reply couldn't be read (%s), so the "
+                                     "operation may have run. The call was not retried."
+                                     % type(error).__name__) from error
+            raise
         if response.status != 200:
             raise _error(response)
-        return _read_json(response, "the operation") if response.body.strip() else None
+        if (response.header("Bam-Wire-Format") or "").strip() != wire_format:
+            raise OperationOutcomeUnknown(200, "The host answered 200 without saying the reply is in %s, so the "
+                                          "operation may have run. The reply was not read and the call was not "
+                                          "retried." % wire_format)
+        if not response.body.strip():
+            if expects_result:
+                raise WireReplyError(200, "The host answered 200 with an empty reply where a result is described, "
+                                     "so the operation may have run. The call was not retried.")
+            return None
+        try:
+            return json.loads(response.body)
+        except (ValueError, RecursionError) as error:
+            raise WireReplyError(200, "The host answered 200, and its reply isn't readable JSON (%s), so the "
+                                 "operation may have run. The call was not retried."
+                                 % type(error).__name__) from error
+
+    def host_keys(self, path: str = "/actor/server-key") -> tuple:
+        """The host keys /actor/server-key publishes (current, and next while a change is coming), as public keys.
+
+        The answer is only as trustworthy as the connection; a caller uses only the keys whose fingerprint its
+        operator pinned. The fingerprint the host states is not read: it is computed from each key.
+        """
+        response = self._transport.send("GET", path, {"Accept": _JSON}, b"")
+        if response.status != 200:
+            raise _error(response)
+        document = _read_json(response, "the host key request")
+        keys = []
+        for name in ("current", "next"):
+            entry = _field(document, name)
+            encoded = _field(entry, "publicKey")
+            if entry is None:
+                continue
+            try:
+                keys.append(load_public_key(b64url_decode(encoded)))
+            except (ValueError, TypeError):
+                raise BamError(response.status, "The host published a %s key that cannot be read." % name) from None
+        if not keys:
+            raise BamError(response.status, "The host published no key.")
+        return tuple(keys)

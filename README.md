@@ -33,7 +33,9 @@ The import name is `bam_py`. It needs Python 3.10 or later and the `cryptography
 - **Connection reuse.** `HttpTransport` opens a connection per request (bam.py#3).
 
 `HttpTransport` reads at most 16 MiB of an answer unless you pass `maximum_response_bytes`; a bigger
-one raises `ResponseTooLarge`.
+one raises `ResponseTooLarge` from `send`. A token or registration reply that stalls, is cut off or is too big
+after its status arrived raises `BamError` naming that request, with the transport's error (such as `TimeoutError`,
+`IncompleteRead` or `ResponseTooLarge`) as `__cause__`.
 
 ## A complete call
 
@@ -110,9 +112,74 @@ print(response.status, response.body)
 | `HttpAccountChainSource` | Looks up an account's key chain in a key repository and verifies it. |
 | `AccountKeyChainVerifier`, `verify_account_key_chain` | Verify an account key chain from genesis. |
 | `decode_key_history`, `encode_key_history`, `KeyHistoryProjection` | Key history documents. |
+| `fetch_service_description`, `create_service_client` | Fetch and check a service's description, and build a typed client from it. |
+| `verify_client_statement`, `HostPins`, `FileHostPins` | The `BAM-CLIENT-STATEMENT-1` checks, and the operator's host key pins with the remembered times. |
 
 Tokens here say `ES256` in their header but carry DER signatures, so a JWT library cannot make or
 check them. Use the functions above.
+
+## Service clients from a host's description
+
+A host that serves clients publishes each service's `bam-service-description/1` description at
+`/clients/<service>.json`, with a `Bam-Client-Statement` header: a `BAM-CLIENT-STATEMENT-1` statement signed with
+the host key. `create_service_client` builds a typed client from a description only after that statement passed:
+
+```python
+from bam_py import FileHostPins, create_service_client, fetch_service_description
+
+pins = FileHostPins("~/.bam/host-pins.json")
+pins.pin("https://api.contoso.com", "<host key fingerprint from the operator>")   # next= only when given
+
+verified = fetch_service_description(client, "SampleService", pins)   # client: an ActorClient for that host
+print(verified.list, verified.list_change)                            # whose list it is, and any change
+sample = create_service_client(client, verified)
+order = sample.GetOrder(number=42)                                     # a sample.types.Order
+```
+
+- **The host key comes from the operator.** The pin is the key's fingerprint; add a `next` fingerprint only when
+  the operator gives it. Nothing is pinned on first use. The client fetches `/actor/server-key` and uses only the
+  keys whose fingerprint is pinned.
+- **The checks**, refused with `ClientStatementRefused` and its `reason`: the signature verifies with a pinned key;
+  the statement names the actor client's host, the service asked for and `json`; the list is the one you expect if
+  you pass `expected_list=` (otherwise it is reported in `verified.list`); the body's SHA-256 is the bytes received;
+  it was signed no more than five minutes ahead of your clock (later is refused and never remembered); and it isn't
+  older than the newest statement already accepted for that host, service, language and list, unless its body is the
+  same one.
+- **A change of list is reported, not refused.** When you had last accepted another list for the same host and
+  service, `verified.list_change` names both (`from_list` and `to_list`; `as_dict()` gives `{"from", "to"}`), and
+  the remembered time for a list you haven't seen starts fresh.
+- **The remembered times live beside the pin**, per host, service, language and list. `pins.remove(audience)`, or
+  deleting the host's entry from the file, removes the pin and resets them: the next statement from that host is
+  then judged as a first contact. Changing a host's pins keeps them.
+- **One process writes the pin file.** Every accepted statement writes its remembered time to the file, and there is
+  no lock: two processes sharing one file can lose an update (a pin changed by one can come back from the other).
+  Give each process its own file, or have one process do the checks.
+- **What is refused besides the statement** (`ServiceDescriptionRefused`): an unknown description or wire format, a
+  `peer` description (peer clients aren't supported yet), an operation id that names another service or method, a
+  name Python can't spell, a description nested too deeply to read (`malformed`), and a description signed for
+  another host than the actor client's.
+- **Calls** go through `ActorClient.invoke` with `Format: "bam-wire/1"`. An argument that doesn't fit raises
+  `WireValueError` before anything is sent. A refusal is `BamError` with the host's status and reason. A 200 without
+  `Bam-Wire-Format: bam-wire/1` raises `OperationOutcomeUnknown`. A 200 that can't be used raises `WireReplyError`
+  (an `OperationOutcomeUnknown`, never a `WireValueError`), with the original error as `__cause__`: a body that isn't
+  JSON, is cut off or nests too deeply, an empty body where a result is described, a connection that drops or a
+  read that times out after the status arrived, or a result that doesn't fit the description. The operation may
+  have run, so it isn't retried.
+- **What an error doesn't promise.** A failure before any status arrived (a refused connection, a timeout while
+  waiting) is whatever the transport raises, and the operation may have run then too. A plain `BamError`'s status is
+  what the host answered, not a promise that the operation didn't run. A custom transport tells the client a status
+  had arrived by setting `status_received` on the error it raises while reading the body.
+- **Parameter names**: any name Python can spell works, `self`, `types` and `description` included.
+- **Values**: enums are `str` enums, flags lists of single-bit names in declaration order (zero is `[]`), `decimal` is `decimal.Decimal` (a float is refused),
+  64-bit and wider integers are `int` (sent as text, range-checked), and dates are `datetime`, `date` and `time`.
+  Python keeps six digits of a second, so a seventh from .NET is dropped. A UTC `dateTime` is sent with `Z`, as
+  .NET's `"O"` writes it, and .NET reads it as UTC. A naive one is sent with no offset (.NET: Unspecified), and one
+  with another offset keeps it, which .NET converts to the host's local time; pass UTC when the service compares
+  times. A `datetime` whose offset has seconds is refused before sending. A `timeOnly` with `tzinfo` is refused. A
+  `double` or `float` result that isn't finite (`1e999`, `NaN`, `-Infinity`) is a `WireReplyError`.
+
+A pin protects against someone between you and the host. It does not protect against a host that has been broken
+into, which signs with the pinned key.
 
 ## Checking a content signature
 
@@ -293,6 +360,9 @@ removed device key rewrote history).
 - `tests/test_account_key_chain.py`, `tests/test_key_history.py` and `tests/test_key_history_reader.py`
   hold the chain verifier, the key history documents and the reader to the vectors and to
   bam.protocol's C# tests.
+- `tests/test_service_client.py` holds the statement checks and the description reader to bam.protocol's
+  service-client vectors (`tests/vectors/clients`, refreshed by `tools/sync_client_vectors.py`), and calls a built
+  client through `ActorClient.invoke` against a stand-in host.
 - `tests/test_wire.py` compares what the client writes with the recorded messages, and holds the
   stand-in to the answers the specification lists, so it refuses what a real host refuses.
 
