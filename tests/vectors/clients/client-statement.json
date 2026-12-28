@@ -7,7 +7,8 @@
     "illustrative js source": "Ly8gSWxsdXN0cmF0aXZlIGJ5dGVzIG9ubHk6IG5vdCBlbWl0dGVyIG91dHB1dC4gQSBzdGF0ZW1lbnQgb3ZlciBhIHNvdXJjZSBmaWxlIG5hbWVzIHRoZSBkZXNjcmlwdGlvbgovLyBpdCB3YXMgbWFkZSBmcm9tLCBzbyBpdHMgdHdvIGhhc2hlcyBkaWZmZXIuCmV4cG9ydCBjb25zdCBzZXJ2aWNlID0gIlNhbXBsZVNlcnZpY2UiOwo=",
     "servedSpaced": "ewogICJmb3JtYXQiOiAiYmFtLXNlcnZpY2UtZGVzY3JpcHRpb24vMSIsCiAgIm5hbWUiOiAiU2FtcGxlU2VydmljZSIsCiAgImtpbmQiOiAid2ViIiwKICAidHJhbnNwb3J0cyI6IFsKICAgICJodHRwIgogIF0sCiAgIm9wZXJhdGlvbnMiOiBbCiAgICB7CiAgICAgICJuYW1lIjogIlx1MDA0NWNobyIsCiAgICAgICJvcGVyYXRpb25JZGVudGlmaWVyIjogIkJhbS5TYW1wbGUuU2FtcGxlU2VydmljZStFY2hvLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJSZWFkIiwKICAgICAgInByb29mIjogIm5vdC1yZXF1aXJlZCIsCiAgICAgICJwYXJhbWV0ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogIm1lc3NhZ2UiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogInN0cmluZyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdLAogICAgICAicmV0dXJucyI6IHsKICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICJ0eXBlIjogInN0cmluZyIsCiAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgfQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiR2V0T3JkZXIiLAogICAgICAib3BlcmF0aW9uSWRlbnRpZmllciI6ICJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLAogICAgICAiYWNjZXNzIjogIlJlYWQiLAogICAgICAicHJvb2YiOiAibm90LXJlcXVpcmVkIiwKICAgICAgInBhcmFtZXRlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibnVtYmVyIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJsb25nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgIF0sCiAgICAgICJyZXR1cm5zIjogewogICAgICAgICJraW5kIjogIm9iamVjdCIsCiAgICAgICAgInR5cGUiOiAiT3JkZXIiLAogICAgICAgICJudWxsYWJsZSI6IHRydWUKICAgICAgfQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiTGlzdE9yZGVycyIsCiAgICAgICJvcGVyYXRpb25JZGVudGlmaWVyIjogIkJhbS5TYW1wbGUuU2FtcGxlU2VydmljZStMaXN0T3JkZXJzLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJSZWFkIiwKICAgICAgInByb29mIjogIm5vdC1yZXF1aXJlZCIsCiAgICAgICJwYXJhbWV0ZXJzIjogWwogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogInN0YXR1cyIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAiZW51bSIsCiAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyU3RhdHVzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogdHJ1ZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibGltaXQiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImludCIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdLAogICAgICAicmV0dXJucyI6IHsKICAgICAgICAia2luZCI6ICJhcnJheSIsCiAgICAgICAgIm51bGxhYmxlIjogZmFsc2UsCiAgICAgICAgImVsZW1lbnQiOiB7CiAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgInR5cGUiOiAiT3JkZXIiLAogICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICB9CiAgICAgIH0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogIk1hcmtTaGlwcGVkIiwKICAgICAgIm9wZXJhdGlvbklkZW50aWZpZXIiOiAiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJFeGVjdXRlIiwKICAgICAgInByb29mIjogInJlcXVpcmVkIiwKICAgICAgInBhcmFtZXRlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibnVtYmVyIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJsb25nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgIF0sCiAgICAgICJyZXR1cm5zIjogbnVsbAogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiUGxhY2VPcmRlciIsCiAgICAgICJvcGVyYXRpb25JZGVudGlmaWVyIjogIkJhbS5TYW1wbGUuU2FtcGxlU2VydmljZStQbGFjZU9yZGVyLCBCYW0uU2FtcGxlIiwKICAgICAgImFjY2VzcyI6ICJFeGVjdXRlIiwKICAgICAgInByb29mIjogInJlcXVpcmVkIiwKICAgICAgInBhcmFtZXRlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAic2hpcFRvIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAidHlwZSI6ICJBZGRyZXNzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImxpbmVzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJhcnJheSIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlLAogICAgICAgICAgICAiZWxlbWVudCI6IHsKICAgICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyTGluZSIsCiAgICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgICAgfQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAiZmxhZ3MiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogImZsYWdzIiwKICAgICAgICAgICAgInR5cGUiOiAiT3JkZXJGbGFncyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJub3RlIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdLAogICAgICAicmV0dXJucyI6IHsKICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICJ0eXBlIjogIk9yZGVyIiwKICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICB9CiAgICB9CiAgXSwKICAidHlwZXMiOiBbCiAgICB7CiAgICAgICJuYW1lIjogIkFkZHJlc3MiLAogICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAibWVtYmVycyI6IFsKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJsaW5lMSIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAicHJpbWl0aXZlIiwKICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImxpbmUyIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJjaXR5IiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAicG9zdGFsQ29kZSIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAicHJpbWl0aXZlIiwKICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgIF0KICAgIH0sCiAgICB7CiAgICAgICJuYW1lIjogIk9yZGVyIiwKICAgICAgImtpbmQiOiAib2JqZWN0IiwKICAgICAgIm1lbWJlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAiaWQiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogInN0cmluZyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJudW1iZXIiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImxvbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAibGVkZ2VyS2V5IiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJ1aW50MTI4IiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogInN0YXR1cyIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAiZW51bSIsCiAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyU3RhdHVzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImZsYWdzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJmbGFncyIsCiAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyRmxhZ3MiLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAic2hpcFRvIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAidHlwZSI6ICJBZGRyZXNzIiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImJpbGxUbyIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAib2JqZWN0IiwKICAgICAgICAgICAgInR5cGUiOiAiQWRkcmVzcyIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IHRydWUKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogImxpbmVzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJhcnJheSIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlLAogICAgICAgICAgICAiZWxlbWVudCI6IHsKICAgICAgICAgICAgICAia2luZCI6ICJvYmplY3QiLAogICAgICAgICAgICAgICJ0eXBlIjogIk9yZGVyTGluZSIsCiAgICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgICAgfQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAicGxhY2VkQXQiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImRhdGVUaW1lT2Zmc2V0IiwKICAgICAgICAgICAgIm51bGxhYmxlIjogZmFsc2UKICAgICAgICAgIH0KICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICJuYW1lIjogInNoaXBwZWRBdCIsCiAgICAgICAgICAidHlwZSI6IHsKICAgICAgICAgICAgImtpbmQiOiAicHJpbWl0aXZlIiwKICAgICAgICAgICAgInR5cGUiOiAiZGF0ZVRpbWVPZmZzZXQiLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJ0YWdzIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJtYXAiLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZSwKICAgICAgICAgICAgInZhbHVlIjogewogICAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICAgInR5cGUiOiAic3RyaW5nIiwKICAgICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgICB9CiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJub3RlIiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiB0cnVlCiAgICAgICAgICB9CiAgICAgICAgfQogICAgICBdCiAgICB9LAogICAgewogICAgICAibmFtZSI6ICJPcmRlckZsYWdzIiwKICAgICAgImtpbmQiOiAiZmxhZ3MiLAogICAgICAidmFsdWVzIjogWwogICAgICAgICJHaWZ0IiwKICAgICAgICAiRXhwcmVzcyIKICAgICAgXQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiT3JkZXJMaW5lIiwKICAgICAgImtpbmQiOiAib2JqZWN0IiwKICAgICAgIm1lbWJlcnMiOiBbCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAic2t1IiwKICAgICAgICAgICJ0eXBlIjogewogICAgICAgICAgICAia2luZCI6ICJwcmltaXRpdmUiLAogICAgICAgICAgICAidHlwZSI6ICJzdHJpbmciLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgIm5hbWUiOiAicXVhbnRpdHkiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImludCIsCiAgICAgICAgICAgICJudWxsYWJsZSI6IGZhbHNlCiAgICAgICAgICB9CiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAibmFtZSI6ICJ1bml0UHJpY2UiLAogICAgICAgICAgInR5cGUiOiB7CiAgICAgICAgICAgICJraW5kIjogInByaW1pdGl2ZSIsCiAgICAgICAgICAgICJ0eXBlIjogImRlY2ltYWwiLAogICAgICAgICAgICAibnVsbGFibGUiOiBmYWxzZQogICAgICAgICAgfQogICAgICAgIH0KICAgICAgXQogICAgfSwKICAgIHsKICAgICAgIm5hbWUiOiAiT3JkZXJTdGF0dXMiLAogICAgICAia2luZCI6ICJlbnVtIiwKICAgICAgInZhbHVlcyI6IFsKICAgICAgICAiUGVuZGluZyIsCiAgICAgICAgIlNoaXBwZWQiLAogICAgICAgICJDYW5jZWxsZWQiCiAgICAgIF0KICAgIH0KICBdLAogICJ3aXJlRm9ybWF0IjogImJhbS13aXJlLzEiLAogICJwcm9vZlJlcXVpcmVkQXRPckFib3ZlIjogIkV4ZWN1dGUiCn0K",
     "served, tampered": "eyJuYW1lIjoiU2FtcGxlU2VydmljZSIsImtpbmQiOiJ3ZWIiLCJ0cmFuc3BvcnRzIjpbImh0dHAiXSwib3BlcmF0aW9ucyI6W3sibmFtZSI6IkVjaG8iLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK0VjaG8sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJHZXRPcmRlciIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlciIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiTGlzdE9yZGVycyIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrTGlzdE9yZGVycywgQmFtLlNhbXBsZSIsImFjY2VzcyI6IlJlYWQiLCJwcm9vZiI6Im5vdC1yZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW1pdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXIiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiTWFya1NoaXBwZWQiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwiYWNjZXNzIjoiUmVhZCIsInByb29mIjoicmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOm51bGx9LHsibmFtZSI6IlBsYWNlT3JkZXIiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK1BsYWNlT3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJFeGVjdXRlIiwicHJvb2YiOiJyZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzaGlwVG8iLCJ0eXBlIjp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiQWRkcmVzcyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiZmxhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJmbGFncyIsInR5cGUiOiJPcmRlckZsYWdzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoibm90ZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19XSwicmV0dXJucyI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6Ik9yZGVyIiwibnVsbGFibGUiOmZhbHNlfX1dLCJ0eXBlcyI6W3sibmFtZSI6IkFkZHJlc3MiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6ImxpbmUxIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxpbmUyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiY2l0eSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJwb3N0YWxDb2RlIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19XX0seyJuYW1lIjoiT3JkZXIiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6ImlkIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InN0cmluZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6Im51bWJlciIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJsb25nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoibGVkZ2VyS2V5IiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6InVpbnQxMjgiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoiZmxhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJmbGFncyIsInR5cGUiOiJPcmRlckZsYWdzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoic2hpcFRvIiwidHlwZSI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6IkFkZHJlc3MiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJiaWxsVG8iLCJ0eXBlIjp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiQWRkcmVzcyIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoibGluZXMiLCJ0eXBlIjp7ImtpbmQiOiJhcnJheSIsIm51bGxhYmxlIjpmYWxzZSwiZWxlbWVudCI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6Ik9yZGVyTGluZSIsIm51bGxhYmxlIjpmYWxzZX19fSx7Im5hbWUiOiJwbGFjZWRBdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJkYXRlVGltZU9mZnNldCIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InNoaXBwZWRBdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJkYXRlVGltZU9mZnNldCIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoidGFncyIsInR5cGUiOnsia2luZCI6Im1hcCIsIm51bGxhYmxlIjpmYWxzZSwidmFsdWUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoibm90ZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19XX0seyJuYW1lIjoiT3JkZXJGbGFncyIsImtpbmQiOiJmbGFncyIsInZhbHVlcyI6WyJHaWZ0IiwiRXhwcmVzcyJdfSx7Im5hbWUiOiJPcmRlckxpbmUiLCJraW5kIjoib2JqZWN0IiwibWVtYmVycyI6W3sibmFtZSI6InNrdSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJxdWFudGl0eSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJ1bml0UHJpY2UiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGVjaW1hbCIsIm51bGxhYmxlIjpmYWxzZX19XX0seyJuYW1lIjoiT3JkZXJTdGF0dXMiLCJraW5kIjoiZW51bSIsInZhbHVlcyI6WyJQZW5kaW5nIiwiU2hpcHBlZCIsIkNhbmNlbGxlZCJdfV0sImZvcm1hdCI6ImJhbS1zZXJ2aWNlLWRlc2NyaXB0aW9uLzEiLCJ3aXJlRm9ybWF0IjoiYmFtLXdpcmUvMSIsInByb29mUmVxdWlyZWRBdE9yQWJvdmUiOiJFeGVjdXRlIn0=",
-    "previous": "eyJuYW1lIjoiU2FtcGxlU2VydmljZSIsImtpbmQiOiJ3ZWIiLCJ0cmFuc3BvcnRzIjpbImh0dHAiXSwib3BlcmF0aW9ucyI6W3sibmFtZSI6IkVjaG8iLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK0VjaG8sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJHZXRPcmRlciIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlciIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiTGlzdE9yZGVycyIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrTGlzdE9yZGVycywgQmFtLlNhbXBsZSIsImFjY2VzcyI6IlJlYWQiLCJwcm9vZiI6Im5vdC1yZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW1pdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXIiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiTWFya1NoaXBwZWQiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwiYWNjZXNzIjoiRXhlY3V0ZSIsInByb29mIjoicmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOm51bGx9XSwidHlwZXMiOlt7Im5hbWUiOiJBZGRyZXNzIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJsaW5lMSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJsaW5lMiIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6ImNpdHkiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoicG9zdGFsQ29kZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV19LHsibmFtZSI6Ik9yZGVyIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJpZCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJudW1iZXIiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoibG9uZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxlZGdlcktleSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJ1aW50MTI4IiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoic3RhdHVzIiwidHlwZSI6eyJraW5kIjoiZW51bSIsInR5cGUiOiJPcmRlclN0YXR1cyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImZsYWdzIiwidHlwZSI6eyJraW5kIjoiZmxhZ3MiLCJ0eXBlIjoiT3JkZXJGbGFncyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InNoaXBUbyIsInR5cGUiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJBZGRyZXNzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoiYmlsbFRvIiwidHlwZSI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6IkFkZHJlc3MiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoicGxhY2VkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJzaGlwcGVkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6InRhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJtYXAiLCJudWxsYWJsZSI6ZmFsc2UsInZhbHVlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX19LHsibmFtZSI6Im5vdGUiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOnRydWV9fV19LHsibmFtZSI6Ik9yZGVyRmxhZ3MiLCJraW5kIjoiZmxhZ3MiLCJ2YWx1ZXMiOlsiR2lmdCIsIkV4cHJlc3MiXX0seyJuYW1lIjoiT3JkZXJMaW5lIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJza3UiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoicXVhbnRpdHkiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiaW50IiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoidW5pdFByaWNlIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImRlY2ltYWwiLCJudWxsYWJsZSI6ZmFsc2V9fV19LHsibmFtZSI6Ik9yZGVyU3RhdHVzIiwia2luZCI6ImVudW0iLCJ2YWx1ZXMiOlsiUGVuZGluZyIsIlNoaXBwZWQiLCJDYW5jZWxsZWQiXX1dLCJmb3JtYXQiOiJiYW0tc2VydmljZS1kZXNjcmlwdGlvbi8xIiwid2lyZUZvcm1hdCI6ImJhbS13aXJlLzEiLCJwcm9vZlJlcXVpcmVkQXRPckFib3ZlIjoiRXhlY3V0ZSJ9"
+    "previous": "eyJuYW1lIjoiU2FtcGxlU2VydmljZSIsImtpbmQiOiJ3ZWIiLCJ0cmFuc3BvcnRzIjpbImh0dHAiXSwib3BlcmF0aW9ucyI6W3sibmFtZSI6IkVjaG8iLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK0VjaG8sIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibWVzc2FnZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJHZXRPcmRlciIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrR2V0T3JkZXIsIEJhbS5TYW1wbGUiLCJhY2Nlc3MiOiJSZWFkIiwicHJvb2YiOiJub3QtcmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlciIsIm51bGxhYmxlIjp0cnVlfX0seyJuYW1lIjoiTGlzdE9yZGVycyIsIm9wZXJhdGlvbklkZW50aWZpZXIiOiJCYW0uU2FtcGxlLlNhbXBsZVNlcnZpY2UrTGlzdE9yZGVycywgQmFtLlNhbXBsZSIsImFjY2VzcyI6IlJlYWQiLCJwcm9vZiI6Im5vdC1yZXF1aXJlZCIsInBhcmFtZXRlcnMiOlt7Im5hbWUiOiJzdGF0dXMiLCJ0eXBlIjp7ImtpbmQiOiJlbnVtIiwidHlwZSI6Ik9yZGVyU3RhdHVzIiwibnVsbGFibGUiOnRydWV9fSx7Im5hbWUiOiJsaW1pdCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJpbnQiLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOnsia2luZCI6ImFycmF5IiwibnVsbGFibGUiOmZhbHNlLCJlbGVtZW50Ijp7ImtpbmQiOiJvYmplY3QiLCJ0eXBlIjoiT3JkZXIiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoiTWFya1NoaXBwZWQiLCJvcGVyYXRpb25JZGVudGlmaWVyIjoiQmFtLlNhbXBsZS5TYW1wbGVTZXJ2aWNlK01hcmtTaGlwcGVkLCBCYW0uU2FtcGxlIiwiYWNjZXNzIjoiRXhlY3V0ZSIsInByb29mIjoicmVxdWlyZWQiLCJwYXJhbWV0ZXJzIjpbeyJuYW1lIjoibnVtYmVyIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImxvbmciLCJudWxsYWJsZSI6ZmFsc2V9fV0sInJldHVybnMiOm51bGx9XSwidHlwZXMiOlt7Im5hbWUiOiJBZGRyZXNzIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJsaW5lMSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJsaW5lMiIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6ImNpdHkiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoicG9zdGFsQ29kZSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fV19LHsibmFtZSI6Ik9yZGVyIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJpZCIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJzdHJpbmciLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJudW1iZXIiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoibG9uZyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImxlZGdlcktleSIsInR5cGUiOnsia2luZCI6InByaW1pdGl2ZSIsInR5cGUiOiJ1aW50MTI4IiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoic3RhdHVzIiwidHlwZSI6eyJraW5kIjoiZW51bSIsInR5cGUiOiJPcmRlclN0YXR1cyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6ImZsYWdzIiwidHlwZSI6eyJraW5kIjoiZmxhZ3MiLCJ0eXBlIjoiT3JkZXJGbGFncyIsIm51bGxhYmxlIjpmYWxzZX19LHsibmFtZSI6InNoaXBUbyIsInR5cGUiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJBZGRyZXNzIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoiYmlsbFRvIiwidHlwZSI6eyJraW5kIjoib2JqZWN0IiwidHlwZSI6IkFkZHJlc3MiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6ImxpbmVzIiwidHlwZSI6eyJraW5kIjoiYXJyYXkiLCJudWxsYWJsZSI6ZmFsc2UsImVsZW1lbnQiOnsia2luZCI6Im9iamVjdCIsInR5cGUiOiJPcmRlckxpbmUiLCJudWxsYWJsZSI6ZmFsc2V9fX0seyJuYW1lIjoicGxhY2VkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6ZmFsc2V9fSx7Im5hbWUiOiJzaGlwcGVkQXQiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiZGF0ZVRpbWVPZmZzZXQiLCJudWxsYWJsZSI6dHJ1ZX19LHsibmFtZSI6InRhZ3MiLCJ0eXBlIjp7ImtpbmQiOiJtYXAiLCJudWxsYWJsZSI6ZmFsc2UsInZhbHVlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX19LHsibmFtZSI6Im5vdGUiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOnRydWV9fV19LHsibmFtZSI6Ik9yZGVyRmxhZ3MiLCJraW5kIjoiZmxhZ3MiLCJ2YWx1ZXMiOlsiR2lmdCIsIkV4cHJlc3MiXX0seyJuYW1lIjoiT3JkZXJMaW5lIiwia2luZCI6Im9iamVjdCIsIm1lbWJlcnMiOlt7Im5hbWUiOiJza3UiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoic3RyaW5nIiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoicXVhbnRpdHkiLCJ0eXBlIjp7ImtpbmQiOiJwcmltaXRpdmUiLCJ0eXBlIjoiaW50IiwibnVsbGFibGUiOmZhbHNlfX0seyJuYW1lIjoidW5pdFByaWNlIiwidHlwZSI6eyJraW5kIjoicHJpbWl0aXZlIiwidHlwZSI6ImRlY2ltYWwiLCJudWxsYWJsZSI6ZmFsc2V9fV19LHsibmFtZSI6Ik9yZGVyU3RhdHVzIiwia2luZCI6ImVudW0iLCJ2YWx1ZXMiOlsiUGVuZGluZyIsIlNoaXBwZWQiLCJDYW5jZWxsZWQiXX1dLCJmb3JtYXQiOiJiYW0tc2VydmljZS1kZXNjcmlwdGlvbi8xIiwid2lyZUZvcm1hdCI6ImJhbS13aXJlLzEiLCJwcm9vZlJlcXVpcmVkQXRPckFib3ZlIjoiRXhlY3V0ZSJ9",
+    "illustrative js source, older": "Ly8gSWxsdXN0cmF0aXZlIGJ5dGVzIG9ubHk6IG5vdCBlbWl0dGVyIG91dHB1dC4gQW4gb2xkZXIgc291cmNlIG1hZGUgZnJvbSB0aGUgc2FtZSBkZXNjcmlwdGlvbi4KZXhwb3J0IGNvbnN0IHNlcnZpY2UgPSAiU2FtcGxlU2VydmljZSI7Cg=="
   },
   "keys": [
     {
@@ -887,6 +888,361 @@
           "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000000",
           "signingKey": "client-statement host",
           "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3OTAwMDAwMDA.MEUCICx63ibPj5lrIJw-H_SmdE68zF85aFBY8MH2jwKYpQpzAiEAxFX39CIo2eXkVTVRURFERfSfb82urMesb8Xwu7l8nyM",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789999990",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3ODk5OTk5OTA.MEQCIEkgEWtCfB9ApKAKEoqgMhF2ydNZkt1smDQSL0rwxTZZAiAnTbzykIa2HG_hmNCx8xofYephOcnkape1syN0grteaw",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        }
+      ]
+    },
+    {
+      "name": "the same body again raises the time",
+      "why": "Accepting the same body at a newer time raises the remembered time. A client that returns early on \"same body\" keeps NOW and accepts the replay of previous at NOW + 30. Check 6.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000060,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000060",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwNjA.MEYCIQCVJF6ObCWjRPkxx5YvaReRTpIUlQ4xjOhu2syp-cGxPQIhAN-zTwPA1MZ0YsfF00j6TqIYTezEkW2kmmoxuzwFc-tc",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000060,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000030",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3OTAwMDAwMzA.MEUCIFNu5iY9VmKYuneMyBymic9GCqWL4qHQ6rLUN2wtRWENAiEApn7rwEQgJNgK8FQCiGH-4X0I9b2rQqoeWSId1C9kCSs",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "check 6 applies to source files, by body hash",
+      "why": "language js: source B at NOW, then another source A made from the same description at NOW - 10. Both name the served description's hash, so a client that compares description hashes, or applies check 6 to json only, accepts A.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "js",
+          "expectedList": null,
+          "body": "illustrative js source",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njs\nExecute\n1602683115911a36358558f06d3476519937d1e4e6043bb77d209f20108e639c\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqcwpFeGVjdXRlCjE2MDI2ODMxMTU5MTFhMzYzNTg1NThmMDZkMzQ3NjUxOTkzN2QxZTRlNjA0M2JiNzdkMjA5ZjIwMTA4ZTYzOWMKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQoxNzkwMDAwMDAw.MEQCIBStF5qk0FEOde-1lgyB7MEjKsl9Z3a2Ch7KrPVth_ShAiBPB8mG2C6NJCW_42r43MlDOMx-NeWYhCdO2alpDkYjEQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "js",
+          "expectedList": null,
+          "body": "illustrative js source, older",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njs\nExecute\nca34e2ee86571fc48d80a1935f8b4ced17004bb161a56bdcac644d29dbd0db4c\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1789999990",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqcwpFeGVjdXRlCmNhMzRlMmVlODY1NzFmYzQ4ZDgwYTE5MzVmOGI0Y2VkMTcwMDRiYjE2MWE1NmJkY2FjNjQ0ZDI5ZGJkMGRiNGMKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQoxNzg5OTk5OTkw.MEYCIQDO4DVoDBaGpyyvvTnu5wRL0Z0nP-hmKXhKcPxAFn3lDwIhAJupO0NegpbF6yJjUnly-TMzqa14C7HK6-aDvqqxIpJv",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "a change of list is compared within one audience, service and language",
+      "why": "Execute json at NOW, then Read js at NOW + 10 (another language: no change reported), then Read json at NOW + 20 (a change from Execute). A client with one last list for everything reports the wrong change at each step.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000010,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "js",
+          "expectedList": null,
+          "body": "illustrative js source",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njs\nRead\n1602683115911a36358558f06d3476519937d1e4e6043bb77d209f20108e639c\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000010",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqcwpSZWFkCjE2MDI2ODMxMTU5MTFhMzYzNTg1NThmMDZkMzQ3NjUxOTkzN2QxZTRlNjA0M2JiNzdkMjA5ZjIwMTA4ZTYzOWMKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQoxNzkwMDAwMDEw.MEQCIE2t_3IIRiyrtF-A60FxcHON3wFhT9j1b4yuyr1Mg__0AiARPoYwBbT09M0FBRnx2tMedQhZ1f6kaWOxAWrkFoRfLA",
+          "expect": "accepted",
+          "reportedList": "Read",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000020,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nRead\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000020",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uClJlYWQKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3OTAwMDAwMjA.MEUCIEjWrec9hMYNgPvRG2ZwzNFwjEaxxVpVGpWCiiorc2y_AiEAmIq9HFJ_8njgKw2Nzwn0rkuMtsU5ndfDtlErfTrSz7A",
+          "expect": "accepted",
+          "reportedList": "Read",
+          "listChange": {
+            "from": "Execute",
+            "to": "Read"
+          }
+        },
+        {
+          "nowUnixSeconds": 1790000030,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "OtherService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nOtherService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000030",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKT3RoZXJTZXJ2aWNlCmpzb24KRXhlY3V0ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCmQzM2MyZDYwNmJmOGUwZjIwN2RmZjBiNDExYTJmODgyOTcxZmYwZDFjYTA0MDEzNWIwMmZlOWUwYTk5NWJmN2UKMTc5MDAwMDAzMA.MEQCIDjva0RJkxz5n1T6_4NZ3l24X6yCIEWS_8Ria-ysAh_nAiBLOHXxmjeyU7ohFa9ZUVxMZRUhaqKtIi_JasvoNBBchQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000040,
+          "configuredAudience": "https://other.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://other.example.test\nSampleService\njson\nRead\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000040",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL290aGVyLmV4YW1wbGUudGVzdApTYW1wbGVTZXJ2aWNlCmpzb24KUmVhZApkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCmQzM2MyZDYwNmJmOGUwZjIwN2RmZjBiNDExYTJmODgyOTcxZmYwZDFjYTA0MDEzNWIwMmZlOWUwYTk5NWJmN2UKMTc5MDAwMDA0MA.MEUCIE_rknDida8L7EXREzSG4mWCcxdccdFoj7isCef77ACzAiEAvfhLggWqgY7AO0_chwm-loykK7InyzARrU3z72725eM",
+          "expect": "accepted",
+          "reportedList": "Read",
+          "listChange": null
+        }
+      ]
+    },
+    {
+      "name": "a statement has no maximum age",
+      "why": "Both are hours old by the client's clock (NOW) and both are accepted: check 5 limits only the future. The remembered time is NOW - 86400, the statement's, not the clock's, so the second, signed later, is not older.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1789913600",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3ODk5MTM2MDA.MEUCIFC4NRNzrEgtw5egcupxlm_JktmIuNwqwIs9t18pmCuwAiEA8yu7aFDwILzJf5hbwB8GsJjP2HVBU9BTxyizRfr8ClI",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789956800",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3ODk5NTY4MDA.MEUCIQDavfaRSzyt_f6IYawQ9_lTZEBp_JrmqREN-uo3n_fyfAIgSFhHIyATfe21C-7dEZ3-CqGgUORC2tVqPKu5zDkiElo",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        }
+      ]
+    },
+    {
+      "name": "the remembered time is signed at, even ahead of the clock",
+      "why": "served at NOW + 200 (within five minutes) is accepted and remembered as NOW + 200, not as the clock's NOW, so previous at NOW + 100 is older.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000200",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAyMDA.MEQCIFloT65e7y34nBmxQN9Tw_5rntd_xe2FQFxoaR4lFWwAAiBC16fZlJ0AMh_Mq6BYKq7AeB4H1HNgpWfhXtDGWILICA",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000100",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3OTAwMDAxMDA.MEUCIHsm1gy__v6cVAT7Er7BM64VO4xWhIisNzW52a4UYJknAiEAuuDkEAdqNpLDbB7LjVhxCcVkGGOjP5ahbfW5xgnlbcU",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "a replay one second older is refused",
+      "why": "Check 6 has no tolerance.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1789999999",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3ODk5OTk5OTk.MEUCIBBsS9m3ASLPM_NE6NhrLM1wvVifbCp4AhM3i_CZDZxZAiEA2XN0gn9SjKHyiUh5nvaefc6iUyJwCu2tmWr68ISSpZs",
+          "expect": "refused",
+          "reason": "older"
+        }
+      ]
+    },
+    {
+      "name": "a refused statement does not change the last list",
+      "why": "The Read statement is refused (signature), so the last list stays Execute and the next Execute statement reports no change.",
+      "client": {
+        "pinnedFingerprints": [
+          "1fd53a0ed74f0e2a2cfeb3ba16d7205500f8be8002293037dd4c2f6148700de3"
+        ]
+      },
+      "steps": [
+        {
+          "nowUnixSeconds": 1790000000,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000000",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMDA.MEQCIAuGUw-fPXNjw4wb2VcvbkiUkc4sYMa_p7qwF8403xa5AiB32PBhlM2GW15j4k60CFgc6LBykOE3tvv_LoapwbhqKQ",
+          "expect": "accepted",
+          "reportedList": "Execute",
+          "listChange": null
+        },
+        {
+          "nowUnixSeconds": 1790000005,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "previous",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nRead\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\nd33c2d606bf8e0f207dff0b411a2f882971ff0d1ca040135b02fe9e0a995bf7e\n1790000005",
+          "signingKey": "client-statement stranger",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uClJlYWQKZDMzYzJkNjA2YmY4ZTBmMjA3ZGZmMGI0MTFhMmY4ODI5NzFmZjBkMWNhMDQwMTM1YjAyZmU5ZTBhOTk1YmY3ZQpkMzNjMmQ2MDZiZjhlMGYyMDdkZmYwYjQxMWEyZjg4Mjk3MWZmMGQxY2EwNDAxMzViMDJmZTllMGE5OTViZjdlCjE3OTAwMDAwMDU.MEQCIDj3PGmRXOBjE0LSHguLMxMGuCFKL9NgX6G0L5ZxAMB7AiAuKxUr5a8YsEiVUKBg-Uqbxx5W-nVfHBcezgfZxXnZFQ",
+          "expect": "refused",
+          "reason": "signature"
+        },
+        {
+          "nowUnixSeconds": 1790000010,
+          "configuredAudience": "https://api.example.test",
+          "askedService": "SampleService",
+          "askedLanguage": "json",
+          "expectedList": null,
+          "body": "served",
+          "statement": "BAM-CLIENT-STATEMENT-1\nhttps://api.example.test\nSampleService\njson\nExecute\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n9d970a220cb74e0f848fe20b5718e34019e9cd6bd92ebc15335be7194c3fb8e9\n1790000010",
+          "signingKey": "client-statement host",
+          "header": "QkFNLUNMSUVOVC1TVEFURU1FTlQtMQpodHRwczovL2FwaS5leGFtcGxlLnRlc3QKU2FtcGxlU2VydmljZQpqc29uCkV4ZWN1dGUKOWQ5NzBhMjIwY2I3NGUwZjg0OGZlMjBiNTcxOGUzNDAxOWU5Y2Q2YmQ5MmViYzE1MzM1YmU3MTk0YzNmYjhlOQo5ZDk3MGEyMjBjYjc0ZTBmODQ4ZmUyMGI1NzE4ZTM0MDE5ZTljZDZiZDkyZWJjMTUzMzViZTcxOTRjM2ZiOGU5CjE3OTAwMDAwMTA.MEUCIQCvvTVwr5SjhLPkrxLbYU-ngOkf983Ee3J5bIvp385d8QIgfpvtRKGzulJZmst2MpFApKrUIsWIdauWgZ9Q4GcMg6M",
           "expect": "accepted",
           "reportedList": "Execute",
           "listChange": null

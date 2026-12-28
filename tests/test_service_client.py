@@ -231,8 +231,8 @@ class DescriptionVectors(unittest.TestCase):
                 self.assertEqual(refused.exception.reason, entry["reason"])
 
     def test_descriptions_refused_by_other_languages_only(self):
-        """then and constructor are refused by bam.js only, and Python accepts them. __proto__ is also bam.js's
-        refusal in the vectors, but Python refuses it too: names with a leading underscore are kept for Python."""
+        """then and constructor are refused by bam.js only, and Python accepts them. A name with a leading underscore
+        (such as __proto__, which the vectors list for py too) is always refused here."""
         settings = DESCRIPTIONS["refusedStatementClient"]
         served = {operation["name"] for operation in DOCUMENTS["served"]["description"]["operations"]}
         others = [entry for entry in DESCRIPTIONS["refused"] if "py" not in entry["languages"]]
