@@ -43,6 +43,7 @@ from bam_py import (
     verify_service_description,
 )
 from bam_py.client_statement import FUTURE_LIMIT_SECONDS, STATEMENT_TAG
+from bam_py.token import encode_token
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -593,6 +594,90 @@ class ConnectionDropsMidReply(unittest.TestCase):
                 with self.assertRaises((OSError, http.client.HTTPException)) as failed:
                     self.call(mode)
                 self.assertNotIsInstance(failed.exception, OperationOutcomeUnknown)
+
+
+class _CutOffOwnReplies(http.server.BaseHTTPRequestHandler):
+    """A host whose token and registration replies break off after a 200. /actor/token answers from
+    server.token_replies in turn ("ok" or "cut"); /invoke answers 401; every path is recorded in server.paths."""
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        self.server.paths.append(self.path)
+        reply = self.server.token_replies.pop(0) if self.path == "/actor/token" else "cut"
+        if self.path == "/invoke":
+            self.answer(401, b'{"detail": "The token was replaced."}')
+        elif reply == "ok":
+            claims = {"sub": "ada", "sid": "contoso-session", "iss": "contoso", "iat": NOW, "exp": NOW + 3600}
+            self.answer(200, json.dumps({"token": encode_token(claims, lambda data: b"\x30\x00")}).encode())
+        else:
+            self.send_response(200)
+            self.send_header("Content-Length", "500")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b'{"tok')
+            self.wfile.flush()
+        self.close_connection = True
+
+    def answer(self, status, body):
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class CutOffTokenReplies(unittest.TestCase):
+    """Only the reply to /invoke can say the operation may have run. A token or registration reply cut off after its
+    200 is a plain BamError naming that reply, and /invoke is not sent."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _CutOffOwnReplies)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.origin = "http://127.0.0.1:%d" % cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def client(self, token_replies):
+        self.server.paths, self.server.token_replies = [], list(token_replies)
+        return ActorClient(self.origin, "ada", MemoryActorKeyStore(), audience=AUDIENCE, clock=lambda: NOW,
+                           transport=HttpTransport(self.origin, timeout=5), proof_audience=AUDIENCE)
+
+    def assert_plain(self, error, what):
+        self.assertNotIsInstance(error, OperationOutcomeUnknown)
+        self.assertIs(type(error), BamError)
+        self.assertEqual(error.status, 200)
+        self.assertIn(what, error.detail)
+        self.assertNotIn("may have run", str(error))
+        self.assertIsInstance(error.__cause__, http.client.IncompleteRead)
+
+    def test_a_token_reply_cut_off_before_invoke_is_not_the_operations_reply(self):
+        client = self.client(["cut"])
+        with self.assertRaises(BamError) as refused:
+            client.invoke("Contoso.Orders+PlaceOrder, Contoso", {"sku": "A-1"}, wire_format="bam-wire/1")
+        self.assert_plain(refused.exception, "the token request")
+        self.assertEqual(self.server.paths, ["/actor/token"])
+
+    def test_a_token_renewal_cut_off_after_a_401_is_not_the_operations_reply(self):
+        client = self.client(["ok", "cut"])
+        with self.assertRaises(BamError) as refused:
+            client.invoke("Contoso.Orders+PlaceOrder, Contoso", {"sku": "A-1"}, wire_format="bam-wire/1",
+                          expects_result=True)
+        self.assert_plain(refused.exception, "the token request")
+        self.assertEqual(self.server.paths, ["/actor/token", "/invoke", "/actor/token"])
+
+    def test_a_registration_reply_cut_off_names_the_registration(self):
+        client = self.client([])
+        with self.assertRaises(BamError) as refused:
+            client.register()
+        self.assert_plain(refused.exception, "the registration")
+        self.assertEqual(self.server.paths, ["/actor/register"])
 
 
 class OnlyFromAVerifiedDescription(unittest.TestCase):

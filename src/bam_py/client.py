@@ -162,7 +162,7 @@ class ActorClient:
             "PublicRsaKeyPem": rsa_public_key_pem,
             "PublicEccKeyPem": self._key_store.public_key_pem(),
         }).encode("utf-8")
-        response = self._transport.send("POST", self._register_path, {"Content-Type": _JSON}, body)
+        response = self._post_own(self._register_path, body, "the registration")
         if response.status != 200:
             raise _error(response)
         handle = _field(_read_json(response, "the registration"), "keySetHandle")
@@ -185,7 +185,7 @@ class ActorClient:
     def _fetch_token(self) -> tuple[str, float]:
         proof = client_token(self._key_store, self.handle, self._audience, now=self._clock())
         body = json.dumps({"ClientToken": proof}).encode("utf-8")
-        response = self._transport.send("POST", self._token_path, {"Content-Type": _JSON}, body)
+        response = self._post_own(self._token_path, body, "the token request")
         if response.status != 200:
             raise _error(response)
         token = _field(_read_json(response, "the token request"), "token")
@@ -196,6 +196,20 @@ class ActorClient:
             return token, float(decode_token(token)["exp"])
         except ValueError:
             raise BamError(response.status, "The host answered with a token that cannot be read.") from None
+
+    def _post_own(self, path: str, body: bytes, what: str) -> Response:
+        """Posts one of the client's own requests (registration, token). A transport error raised after the status
+        arrived becomes a BamError that names this reply, chained to the original, and carries no status_received
+        mark: the mark stays the reply to the request a caller sent, so invoke never reports a cut-off token reply
+        as the operation's own. An error before any status is the transport's, as it is."""
+        try:
+            return self._transport.send("POST", path, {"Content-Type": _JSON}, body)
+        except Exception as error:
+            status = status_received(error)
+            if status is None:
+                raise
+            raise BamError(status, "The host's answer to %s couldn't be read (%s)." % (what, type(error).__name__)) \
+                from error
 
     def send(
         self,
@@ -245,6 +259,9 @@ class ActorClient:
         with the original error as __cause__: a body that isn't JSON or UTF-8, is cut off, nests too deeply or holds
         a number Python won't read; a connection that drops, or a read that times out, after the status arrived;
         and, with expects_result, an empty body. Without wire_format nothing changes.
+
+        Only the reply to /invoke counts: a token reply cut off after its status, fetched before /invoke or again
+        after a 401, is a plain BamError naming the token request, and /invoke was not sent then.
 
         An error raised before any status arrived is whatever the transport raises; the operation may have run
         then too. A BamError's status says what the host answered, not that the operation didn't run.
