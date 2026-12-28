@@ -230,7 +230,14 @@ def _check_identifier(operation: OperationDescription, service: str) -> None:
 def read_service_description(body: bytes, service: str | None = None) -> ServiceDescription:
     """Reads and checks a description's bytes; with service, its name must be that service (reason name). Raises
     ServiceDescriptionRefused. Used by verify_service_description after the statement check; it is not a way to build
-    a client."""
+    a client. A description nested too deeply to read is refused as malformed."""
+    try:
+        return _read_description(body, service)
+    except RecursionError:
+        raise ServiceDescriptionRefused("malformed", "The description nests too deeply to read.") from None
+
+
+def _read_description(body: bytes, service: str | None) -> ServiceDescription:
     if body.startswith(b"\xef\xbb\xbf"):
         _refuse("malformed", "The description starts with a byte-order mark.")
 
@@ -697,7 +704,7 @@ def _method(operation: OperationDescription) -> Callable:
             return None
         try:
             return _client._codec.decode(operation.returns, result, operation.name + "'s result")
-        except (ValueError, TypeError, ArithmeticError) as error:
+        except (ValueError, TypeError, ArithmeticError, RecursionError) as error:
             raise WireReplyError(200, "The reply doesn't match the description, so the operation may have run; it "
                                  "was not retried. %s" % error) from error
 

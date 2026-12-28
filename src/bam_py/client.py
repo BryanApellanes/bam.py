@@ -258,10 +258,11 @@ class ActorClient:
         Also with wire_format, a 200 whose body can't be read raises WireReplyError (an OperationOutcomeUnknown),
         with the original error as __cause__: a body that isn't JSON or UTF-8, is cut off, nests too deeply or holds
         a number Python won't read; a connection that drops, or a read that times out, after the status arrived;
-        and, with expects_result, an empty body. Without wire_format nothing changes.
+        and, with expects_result, an empty body. Without wire_format, /invoke's own reply is read as before.
 
-        Only the reply to /invoke counts: a token reply cut off after its status, fetched before /invoke or again
-        after a 401, is a plain BamError naming the token request, and /invoke was not sent then.
+        Only the reply to /invoke counts: a token reply that stalls, is cut off or is too big after its status,
+        fetched before /invoke or again after a 401, is a plain BamError naming the token request, with the
+        transport's error as __cause__, with or without wire_format; /invoke was not sent then.
 
         An error raised before any status arrived is whatever the transport raises; the operation may have run
         then too. A BamError's status says what the host answered, not that the operation didn't run.

@@ -11,6 +11,7 @@ import http.client
 import http.server
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -680,6 +681,52 @@ class CutOffTokenReplies(unittest.TestCase):
         self.assertEqual(self.server.paths, ["/actor/register"])
 
 
+class _Unreachable:
+    """A transport that fails before any status arrives, with no status_received mark, as a refused or dropped
+    connection does."""
+
+    def __init__(self, error):
+        self.error = error
+        self.paths = []
+
+    def send(self, method, target, headers, body):
+        self.paths.append(target)
+        raise self.error
+
+
+class OwnRequestsFailingBeforeAnyStatus(unittest.TestCase):
+    """A token or registration request that fails before any status raises the transport's own error, not a
+    BamError: no status arrived, so there is none to report."""
+
+    def errors(self):
+        return [http.client.RemoteDisconnected("Remote end closed connection without response"),
+                ConnectionRefusedError(10061, "Fabrikam refused the connection")]
+
+    def client(self, transport):
+        return ActorClient(AUDIENCE, "ada", MemoryActorKeyStore(), audience=AUDIENCE, transport=transport,
+                           clock=lambda: NOW)
+
+    def test_a_token_request_keeps_the_transports_error(self):
+        for wire_format in ("bam-wire/1", None):
+            for error in self.errors():
+                with self.subTest(wire_format=wire_format, error=type(error).__name__):
+                    transport = _Unreachable(error)
+                    with self.assertRaises(Exception) as raised:
+                        self.client(transport).invoke("Contoso.Orders+PlaceOrder, Contoso", {"sku": "A-1"},
+                                                      wire_format=wire_format)
+                    self.assertIs(raised.exception, error)
+                    self.assertEqual(transport.paths, ["/actor/token"])
+
+    def test_a_registration_keeps_the_transports_error(self):
+        for error in self.errors():
+            with self.subTest(type(error).__name__):
+                transport = _Unreachable(error)
+                with self.assertRaises(Exception) as raised:
+                    self.client(transport).register()
+                self.assertIs(raised.exception, error)
+                self.assertEqual(transport.paths, ["/actor/register"])
+
+
 class OnlyFromAVerifiedDescription(unittest.TestCase):
     def test_a_parsed_object_is_refused(self):
         description = read_service_description(BODIES["served"])
@@ -929,6 +976,78 @@ class ParameterNames(unittest.TestCase):
         fine = _one_operation_body("Notes", ["title"], types=[dict(status, values=["Open", "name", "value"])])
         _, notes = _client_for(fine, "Notes")
         self.assertEqual(notes.types.Status("name").value, "name")
+
+
+_STRING = {"kind": "primitive", "type": "string", "nullable": False}
+_COMMENT = {"kind": "object", "type": "Comment", "nullable": False}
+_SHAPES = {
+    "replies: Comment[]": ({"name": "replies", "type": {"kind": "array", "nullable": False, "element": _COMMENT}},
+                           '{"text":"Contoso","replies":[', ']}', '{"text":"Fourth Coffee","replies":[]}', 2),
+    "replyTo: Comment": ({"name": "replyTo", "type": dict(_COMMENT, nullable=True)},
+                         '{"text":"Contoso","replyTo":', '}', '{"text":"Fourth Coffee","replyTo":null}', 1),
+}
+# The recursion limit while a deep result is read. The JSON is nested to fewer levels than this on Python before
+# 3.12, where json.loads counts against it, and decode takes two frames a level there (the decode call and its
+# comprehension). From 3.12 json.loads has its own limit, well above 1,000 levels, and decode takes a frame a level.
+_DEEP_LIMIT = 600
+_DEEP_JSON_LEVELS = 400 if sys.version_info < (3, 12) else 1000
+
+
+class DeepResults(unittest.TestCase):
+    """A result can be valid JSON and still nest too deeply for decode to walk. The operation ran, so it is a
+    WireReplyError, not a bare RecursionError."""
+
+    def client(self, shape, body):
+        member, _, _, _, _ = _SHAPES[shape]
+        types = [{"name": "Comment", "kind": "object", "members": [{"name": "text", "type": _STRING}, member]}]
+        host = StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"}, body))
+        return _client_for(_one_operation_body("Threads", ["text"], types=types, returns=_COMMENT), "Threads", host)
+
+    def body(self, shape, comments):
+        _, prefix, suffix, innermost, _ = _SHAPES[shape]
+        return (prefix * (comments - 1) + innermost + suffix * (comments - 1)).encode("utf-8")
+
+    def test_a_shallow_recursive_result_is_read(self):
+        for shape in _SHAPES:
+            with self.subTest(shape):
+                _, threads = self.client(shape, self.body(shape, 3))
+                comment = threads.Create("Fabrikam")
+                inner = comment.replies[0] if shape.startswith("replies") else comment.replyTo
+                self.assertEqual(inner.text, "Contoso")
+
+    def test_a_result_too_deep_for_decode_may_have_run(self):
+        for shape in _SHAPES:
+            with self.subTest(shape):
+                comments = _DEEP_JSON_LEVELS // _SHAPES[shape][4]
+                body = self.body(shape, comments)
+                host, threads = self.client(shape, body)
+                limit = sys.getrecursionlimit()
+                sys.setrecursionlimit(_DEEP_LIMIT)
+                try:
+                    json.loads(body)  # json.loads reads it, so the call below reaches decode
+                    with self.assertRaises(WireReplyError) as refused:
+                        threads.Create("Fabrikam")
+                finally:
+                    sys.setrecursionlimit(limit)
+                self.assertIsInstance(refused.exception, OperationOutcomeUnknown)
+                self.assertIsInstance(refused.exception.__cause__, RecursionError)
+                self.assertIn("doesn't match the description", str(refused.exception))
+                self.assertIn("may have run", str(refused.exception))
+                self.assertEqual(len(host.invokes()), 1)
+
+
+class DeepDescriptions(unittest.TestCase):
+    def test_a_description_nested_too_deeply_is_malformed(self):
+        # Written as text: json.dumps would refuse to write it.
+        deep = ('{"kind":"array","nullable":false,"element":' * 5000 + json.dumps(_STRING) + "}" * 5000).encode()
+        cases = {"200,000 nested arrays": b"[" * 200000 + b"]" * 200000,
+                 "a result type 5,000 arrays deep": _one_operation_body("Notes", ["title"], returns="R").replace(
+                     b'"returns":"R"', b'"returns":' + deep)}
+        for name, body in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(ServiceDescriptionRefused) as refused:
+                    read_service_description(body)
+                self.assertEqual(refused.exception.reason, "malformed")
 
 
 class WireValues(unittest.TestCase):

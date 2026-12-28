@@ -33,7 +33,9 @@ The import name is `bam_py`. It needs Python 3.10 or later and the `cryptography
 - **Connection reuse.** `HttpTransport` opens a connection per request (bam.py#3).
 
 `HttpTransport` reads at most 16 MiB of an answer unless you pass `maximum_response_bytes`; a bigger
-one raises `ResponseTooLarge`.
+one raises `ResponseTooLarge` from `send`. A token or registration reply that stalls, is cut off or is too big
+after its status arrived raises `BamError` naming that request, with the transport's error (such as `TimeoutError`,
+`IncompleteRead` or `ResponseTooLarge`) as `__cause__`.
 
 ## A complete call
 
@@ -154,7 +156,8 @@ order = sample.GetOrder(number=42)                                     # a sampl
   Give each process its own file, or have one process do the checks.
 - **What is refused besides the statement** (`ServiceDescriptionRefused`): an unknown description or wire format, a
   `peer` description (peer clients aren't supported yet), an operation id that names another service or method, a
-  name Python can't spell, and a description signed for another host than the actor client's.
+  name Python can't spell, a description nested too deeply to read (`malformed`), and a description signed for
+  another host than the actor client's.
 - **Calls** go through `ActorClient.invoke` with `Format: "bam-wire/1"`. An argument that doesn't fit raises
   `WireValueError` before anything is sent. A refusal is `BamError` with the host's status and reason. A 200 without
   `Bam-Wire-Format: bam-wire/1` raises `OperationOutcomeUnknown`. A 200 that can't be used raises `WireReplyError`
