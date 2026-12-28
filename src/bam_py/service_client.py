@@ -16,6 +16,16 @@ Values travel in bam-wire/1: camelCase names, enums by name, flags as a list of 
 (decimal.Decimal here, never float), 64-bit and wider integers as decimal text (int here), dates in ISO-8601 (datetime,
 date and time here; Python keeps six digits of a second, so a seventh from .NET is dropped), bytes as padded base64.
 Each described object type becomes a frozen dataclass and each enum a str Enum, under client.types.
+
+A dateTime is written the way .NET's "O" format writes it. A UTC datetime (any time zone whose offset is zero) ends
+in Z, which .NET reads as a UTC DateTime. A naive datetime is written with no offset, which .NET reads as an
+Unspecified DateTime. A datetime with another offset keeps it (+02:00), and .NET converts that to the host's local
+time. Pass UTC datetimes when the service compares times. A dateTimeOffset always keeps its offset (+00:00 for UTC,
+as "O" writes it). A timeOnly is a time with no time zone; a time with tzinfo is refused.
+
+Errors say whether the call was sent. WireValueError means an argument doesn't fit, and nothing was sent.
+WireReplyError means the host answered 200 with a result that doesn't fit the description: the operation may have
+run, and the call is never retried.
 """
 import base64
 import dataclasses
@@ -32,7 +42,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable
 
-from .client import ActorClient, BamError, _error
+from .client import ActorClient, BamError, OperationOutcomeUnknown, _error
 from .client_statement import (
     ClientStatementRefused,
     HostPins,
@@ -58,7 +68,8 @@ PRIMITIVES = frozenset(_INTEGER_RANGES) | _TEXT_PRIMITIVES | frozenset((
     "bool", "char", "float", "double", "decimal", "dateTime", "dateTimeOffset", "dateOnly", "timeOnly", "bytes"))
 _REFERENCE_KINDS = ("primitive", "object", "enum", "flags", "array", "map")
 _DECLARED_KINDS = ("object", "enum", "flags")
-# Attributes of a built client that an operation can't take.
+# Attributes of a built client that an operation can't be named. Parameters can take any name: the generated method
+# takes the client positionally under a name no description can use.
 _RESERVED = frozenset(("types", "description", "verified", "self"))
 
 # Number text as .NET's invariant ToString writes it: an optional -, no +, no leading zeros, no exponent.
@@ -76,7 +87,8 @@ _SERVICE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 class ServiceDescriptionRefused(ValueError):
     """A description a client won't build from. reason: malformed, format, wire-format, kind, name,
-    operation-identifier, identifier or type."""
+    operation-identifier, identifier, type or audience (the description was signed for another host than the actor
+    client's; raised by create_service_client)."""
 
     def __init__(self, reason: str, message: str):
         super().__init__(message)
@@ -85,7 +97,14 @@ class ServiceDescriptionRefused(ValueError):
 
 
 class WireValueError(ValueError):
-    """A value that doesn't fit the described type: an argument before the call is sent, or a result after it ran."""
+    """An argument that doesn't fit the described type. Raised before the call is sent: nothing reached the host, so
+    the call can be corrected and made again."""
+
+
+class WireReplyError(OperationOutcomeUnknown):
+    """The host answered 200 with a result that doesn't match the description. The operation may have run; the call
+    was not retried. Not a WireValueError, so code that corrects an argument and resends never catches it by
+    accident. status is 200; detail names the value that doesn't fit."""
 
 
 # --- The description ----------------------------------------------------------------------------------------------
@@ -265,6 +284,11 @@ def read_service_description(body: bytes, service: str | None = None) -> Service
             values = tuple(_string(value, "A value of " + name) for value in _list(entry.get("values"), name))
             if len(set(values)) != len(values) or any(value.startswith("_") for value in values):
                 _refuse("identifier", "The values of %s repeat or start with an underscore." % name)
+            if type_kind == "enum":
+                try:
+                    enum.Enum(name, [(value, value) for value in values], type=str)
+                except (ValueError, TypeError):
+                    _refuse("identifier", "A value of %s is a name Python's Enum keeps for itself." % name)
             declared.append(TypeDescription(name, type_kind, values=values))
         else:
             _refuse("type", "The type %s has an unknown kind %r." % (name, type_kind))
@@ -279,8 +303,6 @@ def read_service_description(body: bytes, service: str | None = None) -> Service
         if name in _RESERVED:
             _refuse("identifier", "An operation can't be named %s here." % name)
         parameters = _members(entry.get("parameters"), name + "'s parameters")
-        if any(parameter.name in _RESERVED for parameter in parameters):
-            _refuse("identifier", "A parameter of %s has a name this client keeps for itself." % name)
         returns = entry.get("returns")
         operation = OperationDescription(
             name, _string(entry.get("operationIdentifier"), name + "'s operation id"),
@@ -469,7 +491,11 @@ class _Codec:
                 raise _wire_error(path, "is a bool.")
             return value
         if name in ("float", "double"):
-            if not (_is_integer(value) or isinstance(value, float)) or not math.isfinite(value):
+            try:
+                finite = (_is_integer(value) or isinstance(value, float)) and math.isfinite(float(value))
+            except OverflowError:
+                finite = False
+            if not finite:
                 raise _wire_error(path, "is a finite number.")
             return value
         if name == "decimal":
@@ -481,8 +507,12 @@ class _Codec:
         if name in ("dateTime", "dateTimeOffset"):
             if not isinstance(value, _datetime.datetime):
                 raise _wire_error(path, "is a datetime.")
-            if name == "dateTimeOffset" and value.utcoffset() is None:
+            offset = value.utcoffset()
+            if name == "dateTimeOffset" and offset is None:
                 raise _wire_error(path, "is a datetime with a time zone.")
+            if name == "dateTime" and offset == _datetime.timedelta(0):
+                # .NET's "O" writes a UTC DateTime with Z; +00:00 would be read as local time.
+                return value.replace(tzinfo=None).isoformat() + "Z"
             return value.isoformat()
         if name == "dateOnly":
             if not isinstance(value, _datetime.date) or isinstance(value, _datetime.datetime):
@@ -491,6 +521,8 @@ class _Codec:
         if name == "timeOnly":
             if not isinstance(value, _datetime.time):
                 raise _wire_error(path, "is a time.")
+            if value.tzinfo is not None:
+                raise _wire_error(path, "is a time with no time zone (timeOnly has none).")
             return _time_text(value)
         if name == "bytes":
             if not isinstance(value, (bytes, bytearray)):
@@ -499,6 +531,8 @@ class _Codec:
         raise _wire_error(path, "has an unknown type %s." % name)
 
     def decode(self, reference: TypeReference, value, path: str):
+        """Reads a result. Raises WireValueError for a value that doesn't fit; the client turns it into
+        WireReplyError, since the call already ran."""
         if value is None:
             if reference.nullable:
                 return None
@@ -538,6 +572,9 @@ class _Codec:
             if name in _TEXT_INTEGERS:
                 if not isinstance(value, str) or not value.isascii() or _INTEGER_TEXT.fullmatch(value) is None:
                     raise _wire_error(path, "is not decimal text (%s travels as text in %s)." % (name, WIRE_FORMAT))
+                if len(value) > 41:
+                    # Wider than any described integer; also keeps int() under Python's digit limit.
+                    raise _wire_error(path, "is outside the range of %s." % name)
                 value = int(value)
             elif not _is_integer(value):
                 raise _wire_error(path, "is not a whole number.")
@@ -559,7 +596,10 @@ class _Codec:
         if name in ("float", "double"):
             if not (_is_integer(value) or isinstance(value, float)):
                 raise _wire_error(path, "is not a number.")
-            return float(value)
+            try:
+                return float(value)
+            except OverflowError:
+                raise _wire_error(path, "is outside the range of %s." % name) from None
         if name == "decimal":
             if not isinstance(value, str) or not value.isascii() or _DECIMAL_TEXT.fullmatch(value) is None:
                 raise _wire_error(path, "is not decimal text (decimal travels as text in %s)." % WIRE_FORMAT)
@@ -573,13 +613,13 @@ class _Codec:
                 raise _wire_error(path, "is not an ISO-8601 %s." % name)
             year, month, day, hour, minute, second = (int(part) for part in match.groups()[:6])
             offset = match.group(8)
-            zone = None
-            if offset == "Z":
-                zone = _datetime.timezone.utc
-            elif offset is not None:
-                minutes = int(offset[1:3]) * 60 + int(offset[4:6])
-                zone = _datetime.timezone(_datetime.timedelta(minutes=-minutes if offset[0] == "-" else minutes))
             try:
+                zone = None
+                if offset == "Z":
+                    zone = _datetime.timezone.utc
+                elif offset is not None:
+                    minutes = int(offset[1:3]) * 60 + int(offset[4:6])
+                    zone = _datetime.timezone(_datetime.timedelta(minutes=-minutes if offset[0] == "-" else minutes))
                 return _datetime.datetime(year, month, day, hour, minute, second, _fraction(match.group(7)), zone)
             except ValueError:
                 raise _wire_error(path, "is not a valid date and time.") from None
@@ -642,20 +682,28 @@ def _method(operation: OperationDescription) -> Callable:
                                     annotation=_annotation(parameter.type)) for parameter in operation.parameters]
     signature = inspect.Signature(parameters, return_annotation=_annotation(operation.returns))
 
-    def call(self, *arguments, **named):
+    # The client is positional-only and its name starts with an underscore, which no described name can, so every
+    # parameter name (self included) reaches the operation's arguments. Nothing of the client is read by name from
+    # the arguments.
+    def call(_client, /, *arguments, **named):
         bound = signature.bind(*arguments, **named)
-        wire = {parameter.name: self._codec.encode(parameter.type, bound.arguments[parameter.name],
-                                                   "%s(%s)" % (operation.name, parameter.name))
+        wire = {parameter.name: _client._codec.encode(parameter.type, bound.arguments[parameter.name],
+                                                      "%s(%s)" % (operation.name, parameter.name))
                 for parameter in operation.parameters}
-        result = self._actor.invoke(operation.operation_identifier, wire, wire_format=WIRE_FORMAT)
+        result = _client._actor.invoke(operation.operation_identifier, wire, wire_format=WIRE_FORMAT)
         if operation.returns is None:
             return None
-        return self._codec.decode(operation.returns, result, operation.name + "'s result")
+        try:
+            return _client._codec.decode(operation.returns, result, operation.name + "'s result")
+        except (ValueError, TypeError, ArithmeticError) as error:
+            raise WireReplyError(200, "The reply doesn't match the description, so the operation may have run; it "
+                                 "was not retried. %s" % error) from error
 
     call.__name__ = call.__qualname__ = operation.name
     call.__doc__ = "Calls %s (%s access)." % (operation.operation_identifier, operation.access or "unstated")
+    client_name = "_client" if any(parameter.name == "self" for parameter in operation.parameters) else "self"
     call.__signature__ = inspect.Signature(
-        [inspect.Parameter("self", inspect.Parameter.POSITIONAL_OR_KEYWORD)] + parameters,
+        [inspect.Parameter(client_name, inspect.Parameter.POSITIONAL_ONLY)] + parameters,
         return_annotation=signature.return_annotation)
     return call
 
@@ -664,8 +712,10 @@ def create_service_client(actor: ActorClient, verified: VerifiedServiceDescripti
     """Builds a typed client from a description that passed the statement check. Each operation becomes a method
     that calls actor.invoke(operation id, {name: value}, wire_format="bam-wire/1").
 
-    Refuses (ServiceDescriptionRefused) anything but a VerifiedServiceDescription, and a description whose statement
-    names another host than the actor's (reason audience)."""
+    Raises TypeError for anything but a VerifiedServiceDescription (a parsed description is never accepted), and
+    ServiceDescriptionRefused (reason audience) for a description whose statement names another host than the
+    actor's. A call raises WireValueError for an argument that doesn't fit (nothing is sent) and WireReplyError for
+    a result that doesn't fit (the operation may have run)."""
     if not isinstance(verified, VerifiedServiceDescription):
         raise TypeError("create_service_client takes the result of fetch_service_description or "
                         "verify_service_description, never a parsed description.")
@@ -691,7 +741,7 @@ def create_service_client(actor: ActorClient, verified: VerifiedServiceDescripti
 
 
 __all__ = [
-    "DESCRIPTION_FORMAT", "WIRE_FORMAT", "PRIMITIVES", "ServiceDescriptionRefused", "WireValueError",
+    "DESCRIPTION_FORMAT", "WIRE_FORMAT", "PRIMITIVES", "ServiceDescriptionRefused", "WireValueError", "WireReplyError",
     "TypeReference", "MemberDescription", "TypeDescription", "OperationDescription", "ServiceDescription",
     "VerifiedServiceDescription", "ServiceClient", "ClientStatementRefused", "BamError",
     "read_service_description", "verify_service_description", "fetch_service_description", "create_service_client",

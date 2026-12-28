@@ -149,15 +149,24 @@ order = sample.GetOrder(number=42)                                     # a sampl
 - **The remembered times live beside the pin**, per host, service, language and list. `pins.remove(audience)`, or
   deleting the host's entry from the file, removes the pin and resets them: the next statement from that host is
   then judged as a first contact. Changing a host's pins keeps them.
+- **One process writes the pin file.** Every accepted statement writes its remembered time to the file, and there is
+  no lock: two processes sharing one file can lose an update (a pin changed by one can come back from the other).
+  Give each process its own file, or have one process do the checks.
 - **What is refused besides the statement** (`ServiceDescriptionRefused`): an unknown description or wire format, a
   `peer` description (peer clients aren't supported yet), an operation id that names another service or method, a
   name Python can't spell, and a description signed for another host than the actor client's.
-- **Calls** go through `ActorClient.invoke` with `Format: "bam-wire/1"`. A refusal is `BamError` with the host's
-  status and reason. A 200 without `Bam-Wire-Format: bam-wire/1` raises `OperationOutcomeUnknown`: the operation may
-  have run, so it isn't retried.
+- **Calls** go through `ActorClient.invoke` with `Format: "bam-wire/1"`. An argument that doesn't fit raises
+  `WireValueError` before anything is sent. A refusal is `BamError` with the host's status and reason. A 200 without
+  `Bam-Wire-Format: bam-wire/1` raises `OperationOutcomeUnknown`, and a 200 whose result doesn't fit the description
+  raises `WireReplyError` (an `OperationOutcomeUnknown`, never a `WireValueError`): the operation may have run, so
+  it isn't retried.
+- **Parameter names**: any name Python can spell works, `self`, `types` and `description` included.
 - **Values**: enums are `str` enums, flags lists of single-bit names in declaration order (zero is `[]`), `decimal` is `decimal.Decimal` (a float is refused),
   64-bit and wider integers are `int` (sent as text, range-checked), and dates are `datetime`, `date` and `time`.
-  Python keeps six digits of a second, so a seventh from .NET is dropped.
+  Python keeps six digits of a second, so a seventh from .NET is dropped. A UTC `dateTime` is sent with `Z`, as
+  .NET's `"O"` writes it, and .NET reads it as UTC. A naive one is sent with no offset (.NET: Unspecified), and one
+  with another offset keeps it, which .NET converts to the host's local time; pass UTC when the service compares
+  times. A `timeOnly` with `tzinfo` is refused.
 
 A pin protects against someone between you and the host. It does not protect against a host that has been broken
 into, which signs with the pinned key.

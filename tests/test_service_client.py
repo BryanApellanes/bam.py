@@ -28,6 +28,7 @@ from bam_py import (
     ServiceDescriptionRefused,
     StatementExpectation,
     VerifiedServiceDescription,
+    WireReplyError,
     WireValueError,
     b64url_encode,
     create_service_client,
@@ -436,15 +437,29 @@ class CallPath(unittest.TestCase):
             with self.subTest(flags):
                 _, sample = built_client(StandInClientsHost(reply=lambda e, flags=flags: (
                     200, {"bam-wire-format": "bam-wire/1"}, json.dumps(dict(ORDER, flags=flags)).encode())))
-                with self.assertRaises(WireValueError):
+                with self.assertRaises(WireReplyError):
                     sample.GetOrder(1)
 
     def test_a_result_that_does_not_fit_the_description_is_refused(self):
         bad = dict(ORDER, number=9007199254740993)  # a JSON number, not text
         _, sample = built_client(StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"},
                                                                        json.dumps(bad).encode())))
-        with self.assertRaises(WireValueError):
+        with self.assertRaises(WireReplyError):
             sample.GetOrder(1)
+
+    def test_a_result_that_does_not_fit_says_the_operation_may_have_run(self):
+        bad = dict(ORDER, placedAt="2026-12-27T10:11:12+99:00")
+        host, sample = built_client(StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"},
+                                                                          json.dumps(bad).encode())))
+        with self.assertRaises(WireReplyError) as refused:
+            sample.GetOrder(1)
+        self.assertNotIsInstance(refused.exception, WireValueError)
+        self.assertNotIsInstance(refused.exception, ValueError)
+        self.assertIsInstance(refused.exception, OperationOutcomeUnknown)
+        self.assertEqual(refused.exception.status, 200)
+        self.assertIn("may have run", str(refused.exception))
+        self.assertIn("placedAt", str(refused.exception))
+        self.assertEqual(len(host.invokes()), 1)
 
     def test_invoke_without_a_wire_format_is_unchanged(self):
         host = StandInClientsHost(reply=lambda e: (200, {}, b'{"Greeting":"hi"}'))
@@ -656,6 +671,66 @@ class PinsAndRememberedTimes(unittest.TestCase):
         self.verify(pins, BODIES["served"], NOW)
 
 
+def _one_operation_body(service, parameters, types=(), returns=None):
+    operation = {"name": "Create", "access": "Execute", "proof": "not-required",
+                 "operationIdentifier": "Fabrikam.Notes.%s+Create, Fabrikam.Notes" % service,
+                 "parameters": [{"name": name, "type": {"kind": "primitive", "type": "string", "nullable": True}}
+                                for name in parameters], "returns": returns}
+    document = {"name": service, "kind": "web", "transports": ["http"], "operations": [operation],
+                "types": list(types), "format": "bam-service-description/1", "wireFormat": "bam-wire/1"}
+    return json.dumps(document, separators=(",", ":")).encode("utf-8")
+
+
+def _client_for(body, service, host=None):
+    host = host or StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"}, b""))
+    verified = verify_service_description(body, statement_header(body, NOW, service=service), service, AUDIENCE,
+                                          ALL_SPKI, pins_for([HOST["fingerprint"]]), now=NOW)
+    return host, create_service_client(actor(host), verified)
+
+
+class ParameterNames(unittest.TestCase):
+    """A parameter can take any name Python can spell, even the names of the client's own attributes."""
+
+    def test_names_of_the_clients_attributes_build_and_are_sent(self):
+        for name in ("description", "types", "verified", "self"):
+            with self.subTest(name):
+                host, notes = _client_for(_one_operation_body("Notes", ["title", name]), "Notes")
+                self.assertIsNone(notes.Create(title="Fourth Coffee", **{name: "beans"}))
+                self.assertEqual(host.invokes()[-1]["Arguments"], {"title": "Fourth Coffee", name: "beans"})
+                notes.Create("Contoso", "positional")
+                self.assertEqual(host.invokes()[-1]["Arguments"], {"title": "Contoso", name: "positional"})
+                # The client's own attributes are untouched by the call.
+                self.assertEqual(notes.description.name, "Notes")
+
+    def test_all_of_them_together(self):
+        names = ["title", "description", "types", "verified", "self"]
+        host, notes = _client_for(_one_operation_body("Notes", names), "Notes")
+        notes.Create(self="s", verified="v", types="t", description="d", title="Fabrikam")
+        self.assertEqual(host.invokes()[-1]["Arguments"],
+                         {"title": "Fabrikam", "description": "d", "types": "t", "verified": "v", "self": "s"})
+        import inspect
+        self.assertEqual(list(inspect.signature(notes.Create).parameters), names)
+        self.assertEqual(list(inspect.signature(type(notes).Create).parameters), ["_client"] + names)
+        with self.assertRaises(TypeError):
+            notes.Create(title="x", unknown="y")
+
+    def test_an_operation_still_cannot_take_an_attributes_name(self):
+        body = _one_operation_body("Notes", ["title"]).replace(b'"name":"Create"', b'"name":"types"')
+        with self.assertRaises(ServiceDescriptionRefused) as refused:
+            read_service_description(body)
+        self.assertEqual(refused.exception.reason, "identifier")
+
+    def test_an_enum_value_python_keeps_for_itself_is_refused_as_a_description(self):
+        status = {"name": "Status", "kind": "enum", "values": ["Open", "mro"]}
+        body = _one_operation_body("Notes", ["title"], types=[status])
+        with self.assertRaises(ServiceDescriptionRefused) as refused:
+            _client_for(body, "Notes")
+        self.assertEqual(refused.exception.reason, "identifier")
+        fine = _one_operation_body("Notes", ["title"], types=[dict(status, values=["Open", "name", "value"])])
+        _, notes = _client_for(fine, "Notes")
+        self.assertEqual(notes.types.Status("name").value, "name")
+
+
 class WireValues(unittest.TestCase):
     """Numbers, dates and bytes as bam-wire/1 writes them, through a client built from a small description."""
 
@@ -701,18 +776,18 @@ class WireValues(unittest.TestCase):
                 with self.subTest(name, value=bad):
                     with self.assertRaises(WireValueError):
                         self.sent(method, bad)
-                    with self.assertRaises(WireValueError):
+                    with self.assertRaises(WireReplyError):
                         self.sent(method, low, str(bad) if text else bad)
 
     def test_wide_integers_travel_only_as_text(self):
-        with self.assertRaises(WireValueError):
+        with self.assertRaises(WireReplyError):
             self.sent("TakeLong", 1, 1)
-        with self.assertRaises(WireValueError):
+        with self.assertRaises(WireReplyError):
             self.sent("TakeUint128", 1, "-1")
         for bad in ("+1", "01", "-0", "1.0", "1e3", " 1", "\u0661", ""):
-            with self.subTest(bad), self.assertRaises(WireValueError):
+            with self.subTest(bad), self.assertRaises(WireReplyError):
                 self.sent("TakeUlong", 1, bad)
-        with self.assertRaises(WireValueError):
+        with self.assertRaises(WireReplyError):
             self.sent("TakeInt", 1, "1")
 
     def test_decimal_is_text_and_never_float(self):
@@ -720,13 +795,13 @@ class WireValues(unittest.TestCase):
                          ("79228162514264337593543950335", Decimal("0.10")))
         self.assertEqual(self.sent("TakeDecimal", Decimal("1E+3"), "1")[0], "1000")
         for wire in ("00.5", "1e3", "1E+3", "+1", ".5", "1."):
-            with self.subTest(wire), self.assertRaises(WireValueError):
+            with self.subTest(wire), self.assertRaises(WireReplyError):
                 self.sent("TakeDecimal", Decimal(1), wire)
         self.assertEqual(self.sent("TakeDecimal", Decimal("-0.5"), "-12.50"), ("-0.5", Decimal("-12.50")))
         for bad in (0.1, Decimal("NaN"), "0.1"):
             with self.subTest(bad), self.assertRaises(WireValueError):
                 self.sent("TakeDecimal", bad)
-        with self.assertRaises(WireValueError):
+        with self.assertRaises(WireReplyError):
             self.sent("TakeDecimal", Decimal(1), 0.1)
 
     def test_dates_drop_the_seventh_digit(self):
@@ -738,7 +813,7 @@ class WireValues(unittest.TestCase):
                          datetime.datetime(2026, 12, 27, 9, 2, 3, tzinfo=datetime.timezone.utc))
         with self.assertRaises(WireValueError):
             self.sent("TakeDateTimeOffset", moment.replace(tzinfo=None))
-        with self.assertRaises(WireValueError):
+        with self.assertRaises(WireReplyError):
             self.sent("TakeDateTimeOffset", moment, "2026-12-27T01:02:03")
         self.assertEqual(self.sent("TakeDateTime", moment.replace(tzinfo=None), "2026-12-27T01:02:03.1234567")[1],
                          datetime.datetime(2026, 12, 27, 1, 2, 3, 123456))
@@ -747,9 +822,60 @@ class WireValues(unittest.TestCase):
         self.assertEqual(self.sent("TakeTimeOnly", datetime.time(1, 2, 3, 500000), "01:02:03.1234567"),
                          ("01:02:03.5", datetime.time(1, 2, 3, 123456)))
 
+    def test_a_utc_date_time_is_sent_with_z(self):
+        utc = datetime.datetime(2026, 12, 27, 10, 0, 0, tzinfo=datetime.timezone.utc)
+        self.assertEqual(self.sent("TakeDateTime", utc, "2026-12-27T10:00:00Z"),
+                         ("2026-12-27T10:00:00Z", utc))
+        zero = utc.replace(microsecond=250000, tzinfo=datetime.timezone(datetime.timedelta(0)))
+        self.assertEqual(self.sent("TakeDateTime", zero, "2026-12-27T10:00:00Z")[0], "2026-12-27T10:00:00.250000Z")
+        # A Z value read from the host goes back as Z.
+        _, read = self.sent("TakeDateTime", utc, "2026-12-27T10:00:00Z")
+        self.assertEqual(self.sent("TakeDateTime", read, "2026-12-27T10:00:00Z")[0], "2026-12-27T10:00:00Z")
+        # Naive: no offset (.NET Unspecified). Another offset: kept (.NET converts it to local time).
+        self.assertEqual(self.sent("TakeDateTime", utc.replace(tzinfo=None), "2026-12-27T10:00:00")[0],
+                         "2026-12-27T10:00:00")
+        plus_two = utc.replace(tzinfo=datetime.timezone(datetime.timedelta(hours=2)))
+        self.assertEqual(self.sent("TakeDateTime", plus_two, "2026-12-27T10:00:00Z")[0], "2026-12-27T10:00:00+02:00")
+        # A dateTimeOffset keeps +00:00, as "O" writes a DateTimeOffset.
+        self.assertEqual(self.sent("TakeDateTimeOffset", utc, "2026-12-27T10:00:00Z")[0], "2026-12-27T10:00:00+00:00")
+
+    def test_a_time_only_with_a_time_zone_is_refused_before_sending(self):
+        host, values = self.client("01:02:03")
+        with self.assertRaises(WireValueError):
+            values.TakeTimeOnly(datetime.time(1, 2, 3, tzinfo=datetime.timezone.utc))
+        self.assertEqual(host.invokes(), [])
+
+    def test_results_that_do_not_fit_are_reply_errors_never_plain_value_errors(self):
+        for method, argument, answer in (
+                ("TakeDateTime", datetime.datetime(2026, 1, 1), "2026-12-27T10:00:00+99:00"),
+                ("TakeDateTimeOffset", datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc),
+                 "2026-12-27T10:00:00-99:00"),
+                ("TakeLong", 1, "9" * 5000), ("TakeUint128", 1, "1" * 42), ("TakeDouble", 1.0, 10 ** 400),
+                ("TakeFloat", 1.0, -10 ** 400)):
+            with self.subTest(method, answer=str(answer)[:30]):
+                with self.assertRaises(WireReplyError) as refused:
+                    self.sent(method, argument, answer)
+                self.assertNotIsInstance(refused.exception, ValueError)
+                self.assertIn("may have run", str(refused.exception))
+        # A long of 5000 digits is reported as out of range, never as Python's own digit limit.
+        with self.assertRaises(WireReplyError) as refused:
+            self.sent("TakeLong", 1, "9" * 5000)
+        self.assertIn("outside the range of long", str(refused.exception))
+
+    def test_a_double_too_large_for_a_double_is_refused_before_sending(self):
+        for bad in (10 ** 400, -10 ** 400):
+            with self.subTest(sign=bad > 0):
+                host, values = self.client(1.0)
+                with self.assertRaises(WireValueError):
+                    values.TakeDouble(bad)
+                with self.assertRaises(WireValueError):
+                    values.TakeFloat(bad)
+                self.assertEqual(host.invokes(), [])
+        self.assertEqual(self.sent("TakeDouble", 10 ** 300, 1.0)[0], 10 ** 300)
+
     def test_bytes_char_bool_and_text(self):
         self.assertEqual(self.sent("TakeBytes", b"\x00\xff", "AP8="), ("AP8=", b"\x00\xff"))
-        with self.assertRaises(WireValueError):
+        with self.assertRaises(WireReplyError):
             self.sent("TakeBytes", b"", "AP8")
         self.assertEqual(self.sent("TakeChar", "x", "y"), ("x", "y"))
         with self.assertRaises(WireValueError):
