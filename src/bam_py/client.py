@@ -10,7 +10,7 @@ from .encoding import b64url_decode
 from .keys import ActorKeyStore, load_public_key
 from .proof import ProofSigner
 from .token import client_token, decode_token
-from .transport import HttpTransport, Response, Transport
+from .transport import HttpTransport, Response, Transport, status_received
 
 _JSON = "application/json"
 # Renew this long before the server token expires, so a request in flight is not caught by the expiry.
@@ -34,10 +34,19 @@ class BamError(Exception):
 
 
 class OperationOutcomeUnknown(BamError):
-    """The host answered 200 without saying the reply is in the wire format the call asked for.
+    """The host answered 200, but the answer can't be used: it doesn't say it is in the wire format the call asked
+    for, or (WireReplyError) it can't be read.
 
-    The operation may have run. The reply was not read, and the call is never retried automatically.
+    The operation may have run. The call is never retried automatically.
     """
+
+
+class WireReplyError(OperationOutcomeUnknown):
+    """The host answered 200 to a call that asked for a wire format, and the answer can't be read or doesn't match
+    the description: the body isn't JSON, is cut off or empty where a result is described, the connection dropped
+    or timed out while it was arriving, or a value doesn't fit its described type. The operation may have run; the
+    call was not retried. Not a ValueError (nor service_client.WireValueError), so code that corrects an argument
+    and resends never catches it by accident. status is 200; __cause__ is the original error when there was one."""
 
 
 def _field(document: Any, name: str) -> Any:
@@ -219,7 +228,8 @@ class ActorClient:
             sent.update(self._proofs.sign(method, target, body))
         return token, self._transport.send(method, target, sent, body)
 
-    def invoke(self, operation: str, arguments: dict[str, Any] | None = None, wire_format: str | None = None) -> Any:
+    def invoke(self, operation: str, arguments: dict[str, Any] | None = None, wire_format: str | None = None,
+               expects_result: bool = False) -> Any:
         """Calls an operation the host serves and returns its result.
 
         operation is "<type full name>+<method name>, <assembly name>", for example
@@ -230,19 +240,49 @@ class ActorClient:
         as Format, and a 200 is read only when the reply's Bam-Wire-Format header names the same format. A 200
         without it raises OperationOutcomeUnknown: the operation may have run, so it is not retried. A refusal is
         BamError with the host's status and reason whatever its headers.
+
+        Also with wire_format, a 200 whose body can't be read raises WireReplyError (an OperationOutcomeUnknown),
+        with the original error as __cause__: a body that isn't JSON or UTF-8, is cut off, nests too deeply or holds
+        a number Python won't read; a connection that drops, or a read that times out, after the status arrived;
+        and, with expects_result, an empty body. Without wire_format nothing changes.
+
+        An error raised before any status arrived is whatever the transport raises; the operation may have run
+        then too. A BamError's status says what the host answered, not that the operation didn't run.
         """
         envelope: dict[str, Any] = {"OperationIdentifier": operation, "Arguments": arguments or {}}
         if wire_format is not None:
             envelope["Format"] = wire_format
         body = json.dumps(envelope).encode("utf-8")
-        response = self.send("POST", self._invoke_path, body, {"Content-Type": _JSON})
+        if wire_format is None:
+            response = self.send("POST", self._invoke_path, body, {"Content-Type": _JSON})
+            if response.status != 200:
+                raise _error(response)
+            return _read_json(response, "the operation") if response.body.strip() else None
+        try:
+            response = self.send("POST", self._invoke_path, body, {"Content-Type": _JSON})
+        except Exception as error:
+            if status_received(error) == 200:
+                raise WireReplyError(200, "The host answered 200, and its reply couldn't be read (%s), so the "
+                                     "operation may have run. The call was not retried."
+                                     % type(error).__name__) from error
+            raise
         if response.status != 200:
             raise _error(response)
-        if wire_format is not None and (response.header("Bam-Wire-Format") or "").strip() != wire_format:
+        if (response.header("Bam-Wire-Format") or "").strip() != wire_format:
             raise OperationOutcomeUnknown(200, "The host answered 200 without saying the reply is in %s, so the "
                                           "operation may have run. The reply was not read and the call was not "
                                           "retried." % wire_format)
-        return _read_json(response, "the operation") if response.body.strip() else None
+        if not response.body.strip():
+            if expects_result:
+                raise WireReplyError(200, "The host answered 200 with an empty reply where a result is described, "
+                                     "so the operation may have run. The call was not retried.")
+            return None
+        try:
+            return json.loads(response.body)
+        except (ValueError, RecursionError) as error:
+            raise WireReplyError(200, "The host answered 200, and its reply isn't readable JSON (%s), so the "
+                                 "operation may have run. The call was not retried."
+                                 % type(error).__name__) from error
 
     def host_keys(self, path: str = "/actor/server-key") -> tuple:
         """The host keys /actor/server-key publishes (current, and next while a change is coming), as public keys.

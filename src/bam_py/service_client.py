@@ -21,11 +21,13 @@ A dateTime is written the way .NET's "O" format writes it. A UTC datetime (any t
 in Z, which .NET reads as a UTC DateTime. A naive datetime is written with no offset, which .NET reads as an
 Unspecified DateTime. A datetime with another offset keeps it (+02:00), and .NET converts that to the host's local
 time. Pass UTC datetimes when the service compares times. A dateTimeOffset always keeps its offset (+00:00 for UTC,
-as "O" writes it). A timeOnly is a time with no time zone; a time with tzinfo is refused.
+as "O" writes it). An offset with seconds (some zones before 1900 have one) isn't an offset ISO-8601 or .NET
+writes, so such a datetime is refused before sending. A timeOnly is a time with no time zone; a time with tzinfo is
+refused.
 
 Errors say whether the call was sent. WireValueError means an argument doesn't fit, and nothing was sent.
-WireReplyError means the host answered 200 with a result that doesn't fit the description: the operation may have
-run, and the call is never retried.
+WireReplyError (from client, an OperationOutcomeUnknown) means the host answered 200 and the result can't be read or
+doesn't fit the description: the operation may have run, and the call is never retried.
 """
 import base64
 import dataclasses
@@ -42,7 +44,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, Iterable
 
-from .client import ActorClient, BamError, OperationOutcomeUnknown, _error
+from .client import ActorClient, BamError, OperationOutcomeUnknown, WireReplyError, _error
 from .client_statement import (
     ClientStatementRefused,
     HostPins,
@@ -99,12 +101,6 @@ class ServiceDescriptionRefused(ValueError):
 class WireValueError(ValueError):
     """An argument that doesn't fit the described type. Raised before the call is sent: nothing reached the host, so
     the call can be corrected and made again."""
-
-
-class WireReplyError(OperationOutcomeUnknown):
-    """The host answered 200 with a result that doesn't match the description. The operation may have run; the call
-    was not retried. Not a WireValueError, so code that corrects an argument and resends never catches it by
-    accident. status is 200; detail names the value that doesn't fit."""
 
 
 # --- The description ----------------------------------------------------------------------------------------------
@@ -510,6 +506,8 @@ class _Codec:
             offset = value.utcoffset()
             if name == "dateTimeOffset" and offset is None:
                 raise _wire_error(path, "is a datetime with a time zone.")
+            if offset is not None and offset % _datetime.timedelta(minutes=1):
+                raise _wire_error(path, "has an offset with seconds (%s), which ISO-8601 offsets don't have." % offset)
             if name == "dateTime" and offset == _datetime.timedelta(0):
                 # .NET's "O" writes a UTC DateTime with Z; +00:00 would be read as local time.
                 return value.replace(tzinfo=None).isoformat() + "Z"
@@ -597,9 +595,12 @@ class _Codec:
             if not (_is_integer(value) or isinstance(value, float)):
                 raise _wire_error(path, "is not a number.")
             try:
-                return float(value)
+                number = float(value)
             except OverflowError:
                 raise _wire_error(path, "is outside the range of %s." % name) from None
+            if not math.isfinite(number):
+                raise _wire_error(path, "is not a finite number.")
+            return number
         if name == "decimal":
             if not isinstance(value, str) or not value.isascii() or _DECIMAL_TEXT.fullmatch(value) is None:
                 raise _wire_error(path, "is not decimal text (decimal travels as text in %s)." % WIRE_FORMAT)
@@ -690,7 +691,8 @@ def _method(operation: OperationDescription) -> Callable:
         wire = {parameter.name: _client._codec.encode(parameter.type, bound.arguments[parameter.name],
                                                       "%s(%s)" % (operation.name, parameter.name))
                 for parameter in operation.parameters}
-        result = _client._actor.invoke(operation.operation_identifier, wire, wire_format=WIRE_FORMAT)
+        result = _client._actor.invoke(operation.operation_identifier, wire, wire_format=WIRE_FORMAT,
+                                       expects_result=operation.returns is not None)
         if operation.returns is None:
             return None
         try:

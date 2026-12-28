@@ -7,9 +7,13 @@ kept beside the pin.
 """
 import base64
 import datetime
+import http.client
+import http.server
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from decimal import Decimal
 
@@ -22,6 +26,7 @@ from bam_py import (
     ClientStatementRefused,
     FileHostPins,
     HostPins,
+    HttpTransport,
     MemoryActorKeyStore,
     OperationOutcomeUnknown,
     Response,
@@ -461,6 +466,29 @@ class CallPath(unittest.TestCase):
         self.assertIn("placedAt", str(refused.exception))
         self.assertEqual(len(host.invokes()), 1)
 
+    def test_a_200_whose_body_cannot_be_read_may_have_run(self):
+        bodies = {"html": b"<html><body>Contoso</body></html>", "cut-off JSON": b'{"number": "1", "sta',
+                  "invalid UTF-8": b'"\xff\xfe"', "a 5000-digit number": b"9" * 5000,
+                  "200,000 nested arrays": b"[" * 200000 + b"]" * 200000}
+        for name, body in bodies.items():
+            with self.subTest(name):
+                host, sample = built_client(StandInClientsHost(reply=lambda e, body=body: (
+                    200, {"bam-wire-format": "bam-wire/1"}, body)))
+                with self.assertRaises(WireReplyError) as refused:
+                    sample.GetOrder(1)
+                self.assertIsInstance(refused.exception, OperationOutcomeUnknown)
+                self.assertNotIsInstance(refused.exception, ValueError)
+                self.assertIsNotNone(refused.exception.__cause__)
+                self.assertIn("may have run", str(refused.exception))
+                self.assertEqual(len(host.invokes()), 1)
+
+    def test_an_empty_200_where_a_result_is_described_may_have_run(self):
+        host, sample = built_client(StandInClientsHost(reply=lambda e: (200, {"bam-wire-format": "bam-wire/1"}, b" ")))
+        with self.assertRaises(WireReplyError):
+            sample.GetOrder(1)
+        self.assertEqual(len(host.invokes()), 1)
+        self.assertIsNone(sample.MarkShipped(number=7))  # nothing described, so empty is the answer
+
     def test_invoke_without_a_wire_format_is_unchanged(self):
         host = StandInClientsHost(reply=lambda e: (200, {}, b'{"Greeting":"hi"}'))
         self.assertEqual(actor(host).invoke("Sample.Greeter+Greet, Sample", {"name": "Ada"}), {"Greeting": "hi"})
@@ -478,6 +506,93 @@ class CallPath(unittest.TestCase):
         with self.assertRaises(ValueError):
             fetch_service_description(actor(host), "../admin", pins_for([HOST["fingerprint"]]))
         self.assertEqual(host.requests, [])
+
+
+class _BrokenReplies(http.server.BaseHTTPRequestHandler):
+    """Answers /invoke and breaks off partway, the way the path asks."""
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        mode = self.server.mode
+        status = 500 if mode.startswith("refused") else 200
+        if mode == "no-status":
+            self.close_connection = True
+            return
+        self.send_response(status)
+        self.send_header("Bam-Wire-Format", "bam-wire/1")
+        self.send_header("Connection", "close")
+        if mode.endswith("chunked"):
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"5\r\n{\"num\r\n")
+        else:
+            self.send_header("Content-Length", "100")
+            self.end_headers()
+            self.wfile.write(b'{"num')
+        self.wfile.flush()
+        if mode == "slow":
+            time.sleep(2)
+        self.close_connection = True
+
+
+class _LoopbackInvoke:
+    """Sends /invoke to a real loopback http.server through HttpTransport; everything else to the stand-in host."""
+
+    def __init__(self, origin, timeout):
+        self.stand_in = StandInClientsHost()
+        self.http = HttpTransport(origin, timeout=timeout)
+        self.invokes = 0
+
+    def send(self, method, target, headers, body):
+        if target == "/invoke":
+            self.invokes += 1
+            return self.http.send(method, target, headers, body)
+        return self.stand_in.send(method, target, headers, body)
+
+
+class ConnectionDropsMidReply(unittest.TestCase):
+    """A 200 that breaks off after its status arrived may have run; a failure before any status is the transport's."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _BrokenReplies)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.origin = "http://127.0.0.1:%d" % cls.server.server_address[1]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+
+    def call(self, mode, timeout=5):
+        self.server.mode = mode
+        transport = _LoopbackInvoke(self.origin, timeout)
+        _, sample = built_client(transport)
+        try:
+            sample.GetOrder(1)
+        finally:
+            self.assertEqual(transport.invokes, 1)
+
+    def test_a_200_that_closes_mid_body_may_have_run(self):
+        for mode in ("content-length", "chunked", "slow"):
+            with self.subTest(mode):
+                with self.assertRaises(WireReplyError) as refused:
+                    self.call(mode, timeout=0.5 if mode == "slow" else 5)
+                self.assertIn("may have run", str(refused.exception))
+                self.assertIsInstance(refused.exception.__cause__, (OSError, http.client.HTTPException))
+        with self.assertRaises(WireReplyError) as refused:
+            self.call("slow", timeout=0.5)
+        self.assertIsInstance(refused.exception.__cause__, TimeoutError)
+
+    def test_a_refusal_that_closes_mid_body_and_a_failure_before_any_status_are_the_transports(self):
+        for mode in ("refused", "refused-chunked", "no-status"):
+            with self.subTest(mode):
+                with self.assertRaises((OSError, http.client.HTTPException)) as failed:
+                    self.call(mode)
+                self.assertNotIsInstance(failed.exception, OperationOutcomeUnknown)
 
 
 class OnlyFromAVerifiedDescription(unittest.TestCase):
@@ -861,6 +976,35 @@ class WireValues(unittest.TestCase):
         with self.assertRaises(WireReplyError) as refused:
             self.sent("TakeLong", 1, "9" * 5000)
         self.assertIn("outside the range of long", str(refused.exception))
+
+    def test_a_result_that_is_not_a_finite_number_is_a_reply_error(self):
+        for method in ("TakeDouble", "TakeFloat"):
+            for body in (b"1e999", b"-1e999", b"NaN", b"Infinity", b"-Infinity"):
+                with self.subTest(method, body=body):
+                    host = StandInClientsHost(reply=lambda e, body=body: (200, {"bam-wire-format": "bam-wire/1"}, body))
+                    client = actor(host)
+                    verified = verify_service_description(self.body, statement_header(self.body, NOW, service="Values"),
+                                                          "Values", AUDIENCE, ALL_SPKI, pins_for([HOST["fingerprint"]]),
+                                                          now=NOW)
+                    with self.assertRaises(WireReplyError) as refused:
+                        getattr(create_service_client(client, verified), method)(1.0)
+                    self.assertIn("finite", str(refused.exception))
+        with self.assertRaises(WireReplyError) as refused:
+            self.sent("TakeDouble", 1.0, 10 ** 400)
+        self.assertIn("outside the range of double", str(refused.exception))
+
+    def test_a_datetime_whose_offset_has_seconds_is_refused_before_sending(self):
+        amsterdam_1900 = datetime.timezone(datetime.timedelta(minutes=19, seconds=32))
+        moment = datetime.datetime(1900, 1, 1, 12, 0, tzinfo=amsterdam_1900)
+        for method in ("TakeDateTime", "TakeDateTimeOffset"):
+            with self.subTest(method):
+                host, values = self.client("1900-01-01T12:00:00Z")
+                with self.assertRaises(WireValueError):
+                    getattr(values, method)(moment)
+                self.assertEqual(host.invokes(), [])
+        west = datetime.timezone(-datetime.timedelta(hours=5, minutes=30))
+        self.assertEqual(self.sent("TakeDateTimeOffset", moment.replace(tzinfo=west), "1900-01-01T12:00:00Z")[0],
+                         "1900-01-01T12:00:00-05:30")
 
     def test_a_double_too_large_for_a_double_is_refused_before_sending(self):
         for bad in (10 ** 400, -10 ** 400):

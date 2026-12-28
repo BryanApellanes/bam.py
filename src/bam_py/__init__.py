@@ -142,7 +142,14 @@ from .service_client import (
     verify_service_description,
 )
 from .token import client_token, decode_token, encode_token, verify_token
-from .transport import DEFAULT_MAXIMUM_RESPONSE_BYTES, HttpTransport, Response, ResponseTooLarge, Transport
+from .transport import (
+    DEFAULT_MAXIMUM_RESPONSE_BYTES,
+    HttpTransport,
+    Response,
+    ResponseTooLarge,
+    Transport,
+    status_received,
+)
 from .webauthn import RelyingPartyEntry, RelyingPartyPolicy, challenge_for, is_supported_recovery_key, rp_tag
 
 __version__ = "0.1.0"
@@ -245,6 +252,7 @@ __all__ = [
     "ProofSigner",
     "Response",
     "ResponseTooLarge",
+    "status_received",
     "Transport",
     "RelyingPartyEntry",
     "RelyingPartyPolicy",

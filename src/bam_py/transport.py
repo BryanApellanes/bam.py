@@ -30,8 +30,19 @@ class ResponseTooLarge(http.client.HTTPException):
         self.limit = limit
 
 
+def status_received(error: BaseException) -> int | None:
+    """The status the host had already answered with when error was raised while its body was being read, or None
+    when the error came before any status (or from a transport that doesn't say). A transport marks such an error
+    by setting its status_received attribute; HttpTransport does."""
+    status = getattr(error, "status_received", None)
+    return status if isinstance(status, int) and not isinstance(status, bool) else None
+
+
 class Transport(Protocol):
-    """Sends one request. The target must go on the request line unchanged."""
+    """Sends one request. The target must go on the request line unchanged.
+
+    An error raised while reading the body, after the status arrived, should carry that status as its
+    status_received attribute (see status_received), so a caller can tell that the host answered."""
 
     def send(self, method: str, target: str, headers: dict[str, str], body: bytes) -> Response: ...
 
@@ -52,6 +63,9 @@ class HttpTransport:
 
     It reads at most maximum_response_bytes of an answer (16 MiB unless set), so a broken or hostile host can't make
     it hold an unbounded body in memory; a bigger answer raises ResponseTooLarge.
+
+    An error while reading the body (the connection closing early, a cut-off chunked body, a timeout, an answer
+    too large) is raised as it is, with status_received set to the status that had already arrived.
 
     http.client writes the target on the request line as given. A library that tidies the URL (resolves
     dot segments, re-encodes characters, drops an empty query) would break every request proof.
@@ -87,11 +101,13 @@ class HttpTransport:
         try:
             connection.request(method, target, body=body, headers=headers)
             reply = connection.getresponse()
-            return Response(
-                status=reply.status,
-                headers={name.lower(): value for name, value in reply.getheaders()},
-                body=self._read(reply),
-            )
+            headers = {name.lower(): value for name, value in reply.getheaders()}
+            try:
+                body = self._read(reply)
+            except (OSError, http.client.HTTPException) as error:
+                error.status_received = reply.status
+                raise
+            return Response(status=reply.status, headers=headers, body=body)
         finally:
             connection.close()
 
